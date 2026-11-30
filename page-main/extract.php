@@ -71,6 +71,8 @@
             <input type="text" id="replaceAfter" class="replace-input" placeholder="置換後">
             <button class="btn-primary" onclick="executeReplace()" style="margin: 4px 0;">置換実行</button>
           </div>
+          <label style="font-size: 0.85rem;"><input type="checkbox" id="replaceRegex"> 正規表現を使う（変換リストを確認してから置換）</label>
+          <div style="font-size: 0.8rem; color: #666;">正規表現では .* で任意の文字列、$1 で括弧に一致した内容を引き継げます。^ と $ は各行の先頭・末尾です。</div>
           <div id="replaceResult" aria-live="polite" style="font-size: 0.85rem; color: #555;"></div>
           <p style="margin: 4px 0 0; font-size: 0.85rem; color: #555;">
             <strong>💡ト書きは、書きやすい略記もおすすめです！</strong><br>

@@ -1792,7 +1792,53 @@ function showScriptBeforeChange(area) {
   output.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-function executeReplace() {
+function buildRegexReplacementPlan(source, pattern, replacement) {
+  const regex = new RegExp(pattern, 'gm');
+  const changes = [];
+  let line = 1;
+  let cursor = 0;
+  for (const match of source.matchAll(regex)) {
+    line += (source.slice(cursor, match.index).match(/\n/g) || []).length;
+    cursor = match.index;
+    // 同じ位置の1件だけを置換し、$1・$&・名前付きグループも標準仕様で展開する。
+    const single = new RegExp(pattern, 'my');
+    single.lastIndex = match.index;
+    const changed = source.replace(single, replacement);
+    const suffixLength = source.length - match.index - match[0].length;
+    const after = changed.slice(match.index, changed.length - suffixLength);
+    changes.push({ line, before: match[0], after });
+  }
+  return { output: source.replace(regex, replacement), changes };
+}
+
+function confirmRegexReplacement(changes) {
+  return new Promise(resolve => {
+    const dialog = document.createElement('dialog');
+    dialog.style.cssText = 'width: min(720px, 90vw); max-height: 80vh; overflow: auto; padding: 24px; border: 1px solid #ccc; border-radius: 8px;';
+    const title = document.createElement('h3');
+    title.textContent = `${changes.length}件の置換をしてOKですか？`;
+    const list = document.createElement('textarea');
+    list.readOnly = true;
+    list.setAttribute('aria-label', '変換リスト');
+    list.style.cssText = 'width: 100%; height: 320px; box-sizing: border-box;';
+    list.value = changes.map((change, index) => `${index + 1}. ${change.line}行目\n変更前：${JSON.stringify(change.before)}\n変更後：${JSON.stringify(change.after)}`).join('\n\n');
+    const ok = document.createElement('button');
+    ok.className = 'btn-primary';
+    ok.textContent = '置換する';
+    let approved = false;
+    ok.onclick = () => { approved = true; dialog.close(); };
+    const cancel = document.createElement('button');
+    cancel.className = 'btn-secondary';
+    cancel.textContent = 'キャンセル';
+    cancel.onclick = () => dialog.close();
+    dialog.addEventListener('close', () => { dialog.remove(); resolve(approved); }, { once: true });
+    dialog.append(title, list, ok, cancel);
+    document.body.appendChild(dialog);
+    dialog.showModal();
+  });
+}
+
+async function executeReplace() {
   const area = ['textMulti', 'textFormat', 'textExtract']
     .map(id => document.getElementById(id))
     .find(Boolean);
@@ -1806,15 +1852,40 @@ function executeReplace() {
     if (result) result.textContent = '置換前の文字列を入力してください。';
     return;
   }
+  const original = area.value;
+  let output;
+  let replaceCount;
+  if (document.getElementById('replaceRegex')?.checked) {
+    let plan;
+    try {
+      plan = buildRegexReplacementPlan(original, b, a);
+    } catch (error) {
+      if (result) result.textContent = `正規表現が正しくありません：${error.message}`;
+      return;
+    }
+    if (!plan.changes.length) {
+      if (result) result.textContent = '一致する文字列がありません（0件）。';
+      return;
+    }
+    if (!await confirmRegexReplacement(plan.changes)) return;
+    if (area.value !== original) {
+      if (result) result.textContent = '台本が変更されたため置換しませんでした。もう一度確認してください。';
+      return;
+    }
+    output = plan.output;
+    replaceCount = plan.changes.length;
+  } else {
+    const re = new RegExp(b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g');
+    replaceCount = (original.match(re) || []).length;
+    output = original.replace(re, a);
+  }
   if (areabefore) {
     areabefore.value = area.value;
     updateCharCount('textExtractBefore', 'countExtractBefore');
   }
 
-  const re = new RegExp(b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g');
-  const replaceCount = (area.value.match(re) || []).length;
   showScriptBeforeChange(area);
-  area.value = area.value.replace(re, a);
+  area.value = output;
   if (result) {
     result.textContent = `${replaceCount}件置換しました。`;
     result.style.color = replaceCount > 0 ? '#176b3a' : '#555';
