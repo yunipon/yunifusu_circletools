@@ -6,6 +6,7 @@ script-tool/vendor/
 # config.php
 .DS_Store
 .user.ini
+.private-access.php
 
 # 特定の拡張子をすべて除外
 *.log

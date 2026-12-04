@@ -1,0 +1,8 @@
+* { box-sizing: border-box; }
+body { margin: 0; padding: 32px 16px; background: #f4f6f9; color: #253043; font-family: sans-serif; line-height: 1.7; }
+main { max-width: 760px; margin: 0 auto; padding: 28px; background: white; border: 1px solid #dce1e8; border-radius: 12px; }
+h1 { margin-top: 0; font-size: 24px; }
+label { display: block; }
+input[type=password] { display: block; width: 100%; max-width: 420px; padding: 10px; margin: 8px 0 16px; border: 1px solid #a5afbe; border-radius: 5px; font-size: 16px; }
+button { padding: 9px 18px; border: 0; border-radius: 5px; background: #344054; color: white; font-size: 15px; cursor: pointer; }
+[role=alert] { color: #b42318; }
