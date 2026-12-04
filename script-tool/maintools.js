@@ -2415,6 +2415,14 @@ function addBlankLinesToLongDialogue(lines) {
   return output;
 }
 
+function updateSpacingButtonLabel() {
+  const button = document.getElementById('addSpacingButton');
+  if (button) button.textContent = document.getElementById('autoWrapDialogue')?.checked
+    ? '空白行&改行を追加' : '空白行を追加';
+}
+
+window.addEventListener('pageshow', updateSpacingButtonLabel);
+
 function addLineBreaksBetweenTypes() {
   const ids = ['textExtract', 'textFormat', 'textMulti'];
   let targetArea = null;

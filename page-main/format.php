@@ -116,9 +116,9 @@
                 <button class="btn-primary" onclick="removeLeadingSpaces('textFormat')">行頭空白削除</button>
               </span>
               <span class="tooltip" data-tooltip="セリフを32文字前後の記号で改行し、ト書きの前後や長いセリフ群に空白行を追加します。自動改行はチェックを外すと無効にできます。">
-                <button class="btn-primary" onclick="addLineBreaksBetweenTypes()">空白行＆改行を追加</button>
+                <button id="addSpacingButton" class="btn-primary" onclick="addLineBreaksBetweenTypes()">空白行&amp;改行を追加</button>
               </span>
-              <label style="font-size: 0.85rem;"><input type="checkbox" id="autoWrapDialogue" checked> セリフを自動改行</label>
+              <label style="font-size: 0.85rem;"><input type="checkbox" id="autoWrapDialogue" checked onchange="updateSpacingButtonLabel()"> セリフを自動改行</label>
               <span class="tooltip" data-tooltip="空白のみの行を削除します（セリフ間の完全な空行を取り除きます）">
                 <button class="btn-primary" onclick="removeBlankLinesOnly('textFormat')">空白行削除</button>
               </span>
