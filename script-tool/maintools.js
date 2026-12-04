@@ -2312,6 +2312,47 @@ function updatePlotCharCount(textarea, displayId) {
 /**
  * 違う種類の記号や指示の間に空行を追加する
  */
+function addBlankLinesToLongDialogue(lines) {
+  const output = [];
+  let block = [];
+  let insideComment = false;
+  const flush = () => {
+    let start = 0;
+    while (block.length - start >= 5) {
+      const candidates = [];
+      for (let end = start + 1; end < block.length; end++) {
+        if (/。$/.test(block[end - 1].replace(/\u200B/g, '').trim())) candidates.push(end);
+      }
+      if (!candidates.length) break;
+      let cut = candidates.find(end => end - start >= 5);
+      if (cut === undefined || block.length - cut <= 3) {
+        const middle = (start + block.length) / 2;
+        cut = candidates.reduce((best, end) => Math.abs(end - middle) < Math.abs(best - middle) ? end : best);
+      }
+      output.push(...block.slice(start, cut), '');
+      start = cut;
+    }
+    output.push(...block.slice(start));
+    block = [];
+  };
+  lines.forEach(line => {
+    const trimmed = line.replace(/^[\s\u200B]+/, '').trimEnd();
+    if (trimmed.includes('%%%')) {
+      flush();
+      if ((trimmed.match(/%%%/g) || []).length % 2) insideComment = !insideComment;
+      output.push(line);
+    } else if (!insideComment && getLineType(line) === 'dialogue'
+        && !isTrackHeading(trimmed) && !/^[＝=]{3,}/.test(trimmed)) {
+      block.push(line);
+    } else {
+      flush();
+      output.push(line);
+    }
+  });
+  flush();
+  return output;
+}
+
 function addLineBreaksBetweenTypes() {
   const ids = ['textExtract', 'textFormat', 'textMulti'];
   let targetArea = null;
@@ -2345,7 +2386,7 @@ function addLineBreaksBetweenTypes() {
   }
 
   // 連続した空行を1行にまとめる（仕上がりが綺麗になります）
-  targetArea.value = result.join('\n').replace(/\n{3,}/g, '\n\n');
+  targetArea.value = addBlankLinesToLongDialogue(result).join('\n').replace(/\n{3,}/g, '\n\n');
   targetArea.dispatchEvent(new Event('input'));
 }
 
@@ -2355,10 +2396,6 @@ function addLineBreaksBetweenTypes() {
 const getLineType = (line) => {
   const trimmed = line.replace(/^[\s\u200B]+/, '').trimEnd();
   if (!trimmed) return 'empty';
-
-  // 連続するループ終了・同時終了はひとまとまりで表示する。
-  if (/^[（(][^｜|]+[｜|]ループ[：:].*ここまで[\s　]*[）)]$/.test(trimmed)
-      || /^【同時[\s　]*ここまで[\s　]*】$/.test(trimmed)) return 'section-end';
 
   //if (trimmed.startsWith('//')) return 'name';
   if (trimmed.startsWith('【')) return 'label';
