@@ -2363,7 +2363,8 @@ function addBlankLinesToLongDialogue(lines) {
     while (totals[block.length] - totals[start] >= 5) {
       const candidates = [];
       for (let end = start + 1; end < block.length; end++) {
-        if (/。$/.test(block[end - 1].replace(/\u200B/g, '').trim())) candidates.push(end);
+        if (totals[end] < totals[block.length]
+            && /。$/.test(block[end - 1].replace(/\u200B/g, '').trim())) candidates.push(end);
       }
       if (!candidates.length) break;
       let cut = candidates.find(end => totals[end] - totals[start] >= 5);
@@ -2383,6 +2384,9 @@ function addBlankLinesToLongDialogue(lines) {
       flush();
       if ((trimmed.match(/%%%/g) || []).length % 2) insideComment = !insideComment;
       output.push(line);
+    } else if (!insideComment && !trimmed && block.length) {
+      // 空白行は行数に含めず、次のト書きまで同じセリフ群として数える。
+      block.push(line);
     } else if (!insideComment && getLineType(line) === 'dialogue'
         && !isTrackHeading(trimmed) && !/^[＝=]{3,}/.test(trimmed)) {
       block.push(line);
