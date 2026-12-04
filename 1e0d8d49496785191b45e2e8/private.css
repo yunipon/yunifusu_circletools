@@ -6,3 +6,8 @@ label { display: block; }
 input[type=password] { display: block; width: 100%; max-width: 420px; padding: 10px; margin: 8px 0 16px; border: 1px solid #a5afbe; border-radius: 5px; font-size: 16px; }
 button { padding: 9px 18px; border: 0; border-radius: 5px; background: #344054; color: white; font-size: 15px; cursor: pointer; }
 [role=alert] { color: #b42318; }
+.writer-main { max-width: 1100px; }
+textarea { display: block; width: 100%; padding: 12px; border: 1px solid #a5afbe; border-radius: 5px; font: 15px/1.8 monospace; resize: vertical; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+button:disabled { opacity: .5; cursor: default; }
+[hidden] { display: none !important; }
