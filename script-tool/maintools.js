@@ -2312,22 +2312,64 @@ function updatePlotCharCount(textarea, displayId) {
 /**
  * 違う種類の記号や指示の間に空行を追加する
  */
+// 手動改行を想定した行分け。空行追加では行数の見積もりにだけ使う。
+function splitDialogueForLayout(text, target = 32, tolerance = 5) {
+  const clean = text.replace(/\u200B/g, '').trim();
+  const chars = typeof Intl.Segmenter === 'function'
+    ? Array.from(new Intl.Segmenter('ja', { granularity: 'grapheme' }).segment(clean), part => part.segment)
+    : Array.from(clean);
+  const isEllipsis = char => char === '…';
+  const isSymbol = char => /^[♡♥❤♪、。！!‼？?]/u.test(char);
+  const endings = [];
+  for (let index = 0; index < chars.length;) {
+    if (!isEllipsis(chars[index]) && !isSymbol(chars[index])) { index += 1; continue; }
+    // ……♡はまとめるが、♡……の…は次のまとまりとする。
+    while (index < chars.length && isEllipsis(chars[index])) index += 1;
+    while (index < chars.length && isSymbol(chars[index])) index += 1;
+    endings.push(index);
+  }
+  const result = [];
+  let start = 0;
+  while (chars.length - start > target) {
+    const candidates = endings.filter(end => end - start >= target - tolerance
+      && end - start <= target + tolerance && end < chars.length);
+    // 読点だけの区切りは、範囲内にほかの記号がない場合に使う。
+    const preferred = candidates.filter(end => chars[end - 1] !== '、');
+    const choices = preferred.length ? preferred : candidates;
+    // 記号がない部分は32文字で仮計算する。本文にはこの改行を適用しない。
+    let cut = choices.length
+      ? choices.reduce((best, end) => Math.abs(end - start - target) < Math.abs(best - start - target) ? end : best)
+      : start + target;
+    // 仮の区切りでも連続記号の途中を切らない。
+    if (!candidates.length && (isEllipsis(chars[cut - 1]) || isSymbol(chars[cut - 1]))) {
+      const end = endings.find(end => end >= cut);
+      if (end !== undefined) cut = end;
+    }
+    result.push(chars.slice(start, cut).join(''));
+    start = cut;
+  }
+  if (start < chars.length) result.push(chars.slice(start).join(''));
+  return result;
+}
+
 function addBlankLinesToLongDialogue(lines) {
   const output = [];
   let block = [];
   let insideComment = false;
   const flush = () => {
+    const totals = [0];
+    block.forEach(line => totals.push(totals[totals.length - 1] + splitDialogueForLayout(line).length));
     let start = 0;
-    while (block.length - start >= 5) {
+    while (totals[block.length] - totals[start] >= 5) {
       const candidates = [];
       for (let end = start + 1; end < block.length; end++) {
         if (/。$/.test(block[end - 1].replace(/\u200B/g, '').trim())) candidates.push(end);
       }
       if (!candidates.length) break;
-      let cut = candidates.find(end => end - start >= 5);
-      if (cut === undefined || block.length - cut <= 3) {
-        const middle = (start + block.length) / 2;
-        cut = candidates.reduce((best, end) => Math.abs(end - middle) < Math.abs(best - middle) ? end : best);
+      let cut = candidates.find(end => totals[end] - totals[start] >= 5);
+      if (cut === undefined || totals[block.length] - totals[cut] <= 3) {
+        const middle = (totals[start] + totals[block.length]) / 2;
+        cut = candidates.reduce((best, end) => Math.abs(totals[end] - middle) < Math.abs(totals[best] - middle) ? end : best);
       }
       output.push(...block.slice(start, cut), '');
       start = cut;
