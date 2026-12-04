@@ -124,7 +124,7 @@
             <span class="tooltip" data-tooltip="空行・改行をすべて完全に削除します（空白行削除より強力）">
               <button class="btn-primary" onclick="removeAllBlankLines('textExtract')">空白改行完全削除</button>
             </span>
-            <span class="tooltip" data-tooltip="セリフを12〜32文字の記号で改行します。候補がない長い行は件数を通知します。ト書きの前後や長いセリフ群に空白行も追加します。">
+            <span class="tooltip" data-tooltip="32文字を超えるセリフは、15〜25文字、3〜14文字、26〜32文字の順で記号を探して改行します。候補がない長い行は件数を通知します。空白行も追加します。">
               <button id="addSpacingButton" class="btn-primary" onclick="addLineBreaksBetweenTypes()">空行&amp;改行追加</button>
             </span>
             <label style="font-size: 0.85rem;"><input type="checkbox" id="autoWrapDialogue" checked onchange="updateSpacingButtonLabel()"> セリフ自動改行</label>
