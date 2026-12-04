@@ -9,6 +9,7 @@ function formatWriter37Adlibs(source) {
     const match = original.match(/^([\s\u200B]*＊)[\s\u200B]*(.*)$/);
     if (!match) { output.push(original); continue; }
     let body = match[2].replace(/[０-９]/g, char => String.fromCharCode(char.charCodeAt(0) - 0xFEE0));
+    body = body.replace(/演技/g, '');
     // 末尾の数値＋回だけを移す。演技文中の「何回」などは変更しない。
     const count = body.match(/[\t 　]*([0-9]+)回[\t 　]*$/);
     if (count) body = body.slice(0, count.index);
