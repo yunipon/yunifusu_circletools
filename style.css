@@ -667,6 +667,9 @@ h3 {
   white-space: pre;
 }
 
+.output-numbered .line-numbers { flex: 0 0 50px; white-space: pre; }
+.output-numbered textarea { min-height: 0 !important; }
+
 .horizontal-scroll-hint {
   margin: 5px 0 0 50px;
   color: #7f8c8d;

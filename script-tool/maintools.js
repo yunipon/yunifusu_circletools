@@ -2369,7 +2369,7 @@ function wrapDialogueLines(lines, unresolved = []) {
       const length = typeof Intl.Segmenter === 'function'
         ? Array.from(new Intl.Segmenter('ja', { granularity: 'grapheme' }).segment(part)).length
         : Array.from(part).length;
-      if (length > 32) unresolved.push({ line: index + 1, length });
+      if (length > 32) unresolved.push({ line: index + 1, length, text: part });
     });
     return wrapped;
   });
@@ -2425,10 +2425,33 @@ function addBlankLinesToLongDialogue(lines) {
 function updateSpacingButtonLabel() {
   const button = document.getElementById('addSpacingButton');
   if (button) button.textContent = document.getElementById('autoWrapDialogue')?.checked
-    ? '空白行&改行を追加' : '空白行を追加';
+    ? '空行&改行追加' : '空白行を追加';
 }
 
 window.addEventListener('pageshow', updateSpacingButtonLabel);
+
+// 変更前の台本・チェック結果も、本文を変更せず横に行番号を表示する。
+document.addEventListener('DOMContentLoaded', () => {
+  ['textExtractBefore', 'textCheck'].forEach(id => {
+    const area = document.getElementById(id);
+    if (!area) return;
+    const wrapper = document.createElement('div');
+    wrapper.className = 'textarea-wrapper output-numbered';
+    const gutter = document.createElement('div');
+    gutter.className = 'line-numbers';
+    gutter.setAttribute('aria-hidden', 'true');
+    area.before(wrapper);
+    wrapper.append(gutter, area);
+    area.wrap = 'off';
+    const update = () => {
+      gutter.textContent = Array.from({ length: area.value.split('\n').length }, (_, index) => index + 1).join('\n');
+      gutter.scrollTop = area.scrollTop;
+    };
+    area.addEventListener('input', update);
+    area.addEventListener('scroll', () => { gutter.scrollTop = area.scrollTop; });
+    update();
+  });
+});
 
 function addLineBreaksBetweenTypes() {
   const ids = ['textExtract', 'textFormat', 'textMulti'];
@@ -2479,7 +2502,7 @@ function addLineBreaksBetweenTypes() {
   const notice = document.getElementById('spacingResult');
   if (notice) {
     notice.textContent = !autoWrap ? '空白行を追加しました。' : unresolved.length
-      ? `改行候補がなく32文字を超える箇所が${unresolved.length}件残っています。要確認：${unresolved.map(item => `元の${item.line}行目（${item.length}文字）`).join('、')}`
+      ? `改行候補がなく32文字を超える箇所が${unresolved.length}件残っています。以下のセリフをコピーして検索してください。\n${unresolved.map((item, index) => `${index + 1}. ${item.text}（${item.length}文字）`).join('\n')}`
       : '空白行と改行を追加しました。32文字を超えるセリフは残っていません。';
     notice.style.color = unresolved.length ? '#b42318' : '#176b3a';
   }
