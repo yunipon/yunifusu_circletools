@@ -2586,9 +2586,9 @@ function previewAdlibRenumbering(targetId) {
   const report = document.createElement('textarea');
   report.readOnly = true;
   report.style.cssText = 'width: 100%; height: 240px; box-sizing: border-box;';
-  report.value = plan.errors.length ? plan.errors.join('\n') : plan.changes.map(entry =>
+  report.value = plan.errors.length ? plan.errors.join('\n') : plan.changes.filter(entry => entry.oldId !== entry.newId).map(entry =>
     `${entry.lineIndex + 1}行目：${entry.oldId || '番号なし'} → ${entry.newId}（参照 ${Math.max(0, entry.references - 1)}件）`
-  ).join('\n') || '＊定義が見つかりません。';
+  ).join('\n') || (plan.changes.length ? '変更する番号はありません。' : '＊定義が見つかりません。');
   const apply = document.createElement('button');
   apply.className = 'btn-primary';
   apply.textContent = '適用する';
