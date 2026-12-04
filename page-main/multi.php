@@ -139,10 +139,11 @@
             <span class="tooltip" data-tooltip="各行の先頭にある半角・全角スペースやタブを削除します">
               <button class="btn-primary" onclick="removeLeadingSpaces('textMulti')">行頭空白削除</button>
             </span>
-            <span class="tooltip" data-tooltip="セリフを32文字前後の記号で改行し、ト書きの前後や長いセリフ群に空白行を追加します。自動改行はチェックを外すと無効にできます。">
+            <span class="tooltip" data-tooltip="セリフを12〜32文字の記号で改行します。候補がない長い行は件数を通知します。ト書きの前後や長いセリフ群に空白行も追加します。">
               <button id="addSpacingButton" class="btn-primary" onclick="addLineBreaksBetweenTypes()">空白行&amp;改行を追加</button>
             </span>
             <label style="font-size: 0.85rem;"><input type="checkbox" id="autoWrapDialogue" checked onchange="updateSpacingButtonLabel()"> セリフを自動改行</label>
+            <div id="spacingResult" role="status" style="flex-basis: 100%; font-size: 0.85rem;"></div>
             <span class="tooltip" data-tooltip="空白のみの行を削除します（セリフ間の完全な空行を取り除きます）">
               <button class="btn-primary" onclick="removeBlankLinesOnly('textMulti')">空白行削除</button>
             </span>

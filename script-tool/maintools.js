@@ -2313,7 +2313,7 @@ function updatePlotCharCount(textarea, displayId) {
  * 違う種類の記号や指示の間に空行を追加する
  */
 // 手動改行を想定した行分け。空行追加では行数の見積もりにだけ使う。
-function splitDialogueForLayout(text, target = 32, tolerance = 5, estimateOnly = true) {
+function splitDialogueForLayout(text, target = 32, tolerance = 20, estimateOnly = true) {
   const clean = estimateOnly ? text.replace(/\u200B/g, '').trim() : text;
   const chars = typeof Intl.Segmenter === 'function'
     ? Array.from(new Intl.Segmenter('ja', { granularity: 'grapheme' }).segment(clean), part => part.segment)
@@ -2332,7 +2332,7 @@ function splitDialogueForLayout(text, target = 32, tolerance = 5, estimateOnly =
   let start = 0;
   while (chars.length - start > target) {
     const candidates = endings.filter(end => end - start >= target - tolerance
-      && end - start <= target + tolerance && end < chars.length);
+      && end - start <= target && end < chars.length);
     // 読点だけの区切りは、範囲内にほかの記号がない場合に使う。
     const preferred = candidates.filter(end => chars[end - 1] !== '、');
     const choices = preferred.length ? preferred : candidates;
@@ -2354,9 +2354,9 @@ function splitDialogueForLayout(text, target = 32, tolerance = 5, estimateOnly =
   return result;
 }
 
-function wrapDialogueLines(lines) {
+function wrapDialogueLines(lines, unresolved = []) {
   let insideComment = false;
-  return lines.flatMap(line => {
+  return lines.flatMap((line, index) => {
     const trimmed = line.replace(/^[\s\u200B]+/, '').trimEnd();
     if (trimmed.includes('%%%')) {
       if ((trimmed.match(/%%%/g) || []).length % 2) insideComment = !insideComment;
@@ -2364,7 +2364,14 @@ function wrapDialogueLines(lines) {
     }
     if (insideComment || getLineType(line) !== 'dialogue' || isTrackHeading(trimmed)
         || /^[＝=]{3,}|^〔/.test(trimmed)) return [line];
-    return splitDialogueForLayout(line, 32, 5, false);
+    const wrapped = splitDialogueForLayout(line, 32, 20, false);
+    wrapped.forEach(part => {
+      const length = typeof Intl.Segmenter === 'function'
+        ? Array.from(new Intl.Segmenter('ja', { granularity: 'grapheme' }).segment(part)).length
+        : Array.from(part).length;
+      if (length > 32) unresolved.push({ line: index + 1, length });
+    });
+    return wrapped;
   });
 }
 
@@ -2447,8 +2454,9 @@ function addLineBreaksBetweenTypes() {
     }
   }
   const originalLines = targetArea.value.split('\n');
-  const lines = document.getElementById('autoWrapDialogue')?.checked
-    ? wrapDialogueLines(originalLines) : originalLines;
+  const autoWrap = document.getElementById('autoWrapDialogue')?.checked;
+  const unresolved = [];
+  const lines = autoWrap ? wrapDialogueLines(originalLines, unresolved) : originalLines;
   const result = [];
 
   for (let i = 0; i < lines.length; i++) {
@@ -2468,6 +2476,13 @@ function addLineBreaksBetweenTypes() {
   // 連続した空行を1行にまとめる（仕上がりが綺麗になります）
   targetArea.value = addBlankLinesToLongDialogue(result).join('\n').replace(/\n{3,}/g, '\n\n');
   targetArea.dispatchEvent(new Event('input'));
+  const notice = document.getElementById('spacingResult');
+  if (notice) {
+    notice.textContent = !autoWrap ? '空白行を追加しました。' : unresolved.length
+      ? `改行候補がなく32文字を超える箇所が${unresolved.length}件残っています。要確認：${unresolved.map(item => `元の${item.line}行目（${item.length}文字）`).join('、')}`
+      : '空白行と改行を追加しました。32文字を超えるセリフは残っていません。';
+    notice.style.color = unresolved.length ? '#b42318' : '#176b3a';
+  }
 }
 
 /**
