@@ -2330,7 +2330,7 @@ function splitDialogueForLayout(text, target = 32, tolerance = 29, estimateOnly 
   }
   const result = [];
   let start = 0;
-  while (chars.length - start > target) {
+  while (chars.length - start > Math.min(25, target)) {
     const candidates = endings.filter(end => end - start >= target - tolerance
       && end - start <= target && end < chars.length);
     // 中央(15〜25)、短め(3〜14)、後半(26〜32)の順に候補を選ぶ。
@@ -2338,11 +2338,11 @@ function splitDialogueForLayout(text, target = 32, tolerance = 29, estimateOnly 
       const length = end - start;
       return length >= 15 && length <= 25 ? 0 : length < 15 ? 1 : 2;
     };
-    const bestPriority = candidates.length ? Math.min(...candidates.map(priority)) : -1;
-    const zone = candidates.filter(end => priority(end) === bestPriority);
-    // 同じ範囲内では読点の優先度を下げる。
-    const preferred = zone.filter(end => chars[end - 1] !== '、');
-    const choices = preferred.length ? preferred : zone;
+    // 読点は文字数の範囲にかかわらず最下位にする。
+    const preferred = candidates.filter(end => chars[end - 1] !== '、');
+    const pool = preferred.length ? preferred : candidates;
+    const bestPriority = pool.length ? Math.min(...pool.map(priority)) : -1;
+    const choices = pool.filter(end => priority(end) === bestPriority);
     // 実際の改行では、指定範囲に記号がなければ文章の途中を切らない。
     if (!choices.length && !estimateOnly) break;
     // 記号がない部分は32文字で仮計算する。本文にはこの改行を適用しない。
