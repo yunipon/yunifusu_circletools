@@ -2364,7 +2364,7 @@ function addBlankLinesToLongDialogue(lines) {
       const candidates = [];
       for (let end = start + 1; end < block.length; end++) {
         if (totals[end] < totals[block.length]
-            && /。$/.test(block[end - 1].replace(/\u200B/g, '').trim())) candidates.push(end);
+            && /[。♡♥❤♪…！!‼？?][\uFE0E\uFE0F]*$/u.test(block[end - 1].replace(/\u200B/g, '').trim())) candidates.push(end);
       }
       if (!candidates.length) break;
       let cut = candidates.find(end => totals[end] - totals[start] >= 5);
