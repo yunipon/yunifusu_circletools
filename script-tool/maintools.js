@@ -2313,8 +2313,8 @@ function updatePlotCharCount(textarea, displayId) {
  * 違う種類の記号や指示の間に空行を追加する
  */
 // 手動改行を想定した行分け。空行追加では行数の見積もりにだけ使う。
-function splitDialogueForLayout(text, target = 32, tolerance = 5) {
-  const clean = text.replace(/\u200B/g, '').trim();
+function splitDialogueForLayout(text, target = 32, tolerance = 5, estimateOnly = true) {
+  const clean = estimateOnly ? text.replace(/\u200B/g, '').trim() : text;
   const chars = typeof Intl.Segmenter === 'function'
     ? Array.from(new Intl.Segmenter('ja', { granularity: 'grapheme' }).segment(clean), part => part.segment)
     : Array.from(clean);
@@ -2336,6 +2336,8 @@ function splitDialogueForLayout(text, target = 32, tolerance = 5) {
     // 読点だけの区切りは、範囲内にほかの記号がない場合に使う。
     const preferred = candidates.filter(end => chars[end - 1] !== '、');
     const choices = preferred.length ? preferred : candidates;
+    // 実際の改行では、指定範囲に記号がなければ文章の途中を切らない。
+    if (!choices.length && !estimateOnly) break;
     // 記号がない部分は32文字で仮計算する。本文にはこの改行を適用しない。
     let cut = choices.length
       ? choices.reduce((best, end) => Math.abs(end - start - target) < Math.abs(best - start - target) ? end : best)
@@ -2350,6 +2352,20 @@ function splitDialogueForLayout(text, target = 32, tolerance = 5) {
   }
   if (start < chars.length) result.push(chars.slice(start).join(''));
   return result;
+}
+
+function wrapDialogueLines(lines) {
+  let insideComment = false;
+  return lines.flatMap(line => {
+    const trimmed = line.replace(/^[\s\u200B]+/, '').trimEnd();
+    if (trimmed.includes('%%%')) {
+      if ((trimmed.match(/%%%/g) || []).length % 2) insideComment = !insideComment;
+      return [line];
+    }
+    if (insideComment || getLineType(line) !== 'dialogue' || isTrackHeading(trimmed)
+        || /^[＝=]{3,}|^〔/.test(trimmed)) return [line];
+    return splitDialogueForLayout(line, 32, 5, false);
+  });
 }
 
 function addBlankLinesToLongDialogue(lines) {
@@ -2414,7 +2430,17 @@ function addLineBreaksBetweenTypes() {
   if (!targetArea || !targetArea.value.trim()) return;
 
   showScriptBeforeChange(targetArea);
-  const lines = targetArea.value.split('\n');
+  if (targetArea.id === 'textExtract') {
+    const before = document.getElementById('textExtractBefore');
+    if (before) {
+      before.value = targetArea.value;
+      updateCharCount('textExtractBefore', 'countExtractBefore');
+      before.dispatchEvent(new Event('input'));
+    }
+  }
+  const originalLines = targetArea.value.split('\n');
+  const lines = document.getElementById('autoWrapDialogue')?.checked
+    ? wrapDialogueLines(originalLines) : originalLines;
   const result = [];
 
   for (let i = 0; i < lines.length; i++) {
