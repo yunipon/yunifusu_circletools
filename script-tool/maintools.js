@@ -2089,7 +2089,7 @@ function removeLeadingSpaces(targetId, displayAreaId = null) {
   const originalText = area.value;
   showScriptBeforeChange(area);
   const lines = originalText.split('\n');
-  const trimmedLines = lines.map(line => line.replace(/^[ \t　]+/, ''));
+  const trimmedLines = lines.map(line => line.replace(/^[ \t　\u200B\uFEFF]+/, ''));
   area.value = trimmedLines.join('\n');
 
   if (targetId === 'textExtract') {
@@ -2353,8 +2353,12 @@ function addLineBreaksBetweenTypes() {
  * 【共通ルール】行頭の記号の種類を判定する
  */
 const getLineType = (line) => {
-  const trimmed = line.trim();
+  const trimmed = line.replace(/^[\s\u200B]+/, '').trimEnd();
   if (!trimmed) return 'empty';
+
+  // 連続するループ終了・同時終了はひとまとまりで表示する。
+  if (/^[（(][^｜|]+[｜|]ループ[：:].*ここまで[\s　]*[）)]$/.test(trimmed)
+      || /^【同時[\s　]*ここまで[\s　]*】$/.test(trimmed)) return 'section-end';
 
   //if (trimmed.startsWith('//')) return 'name';
   if (trimmed.startsWith('【')) return 'label';
