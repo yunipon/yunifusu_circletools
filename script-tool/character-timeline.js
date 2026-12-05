@@ -607,18 +607,21 @@ function renderTimeline(track) {
   elements.timeline.innerHTML = `<div class="continuous-header" style="grid-template-columns:${columns}"><div class="continuous-head">行</div><div class="continuous-head script-head">台本<span class="current-track" aria-label="現在表示中のトラック"></span></div>${positionHead}</div>${rows}`;
 
   const timelineRows = Array.from(elements.timeline.querySelectorAll('.continuous-row'));
+  const timelineHeader = elements.timeline.querySelector('.continuous-header');
   const updateTrackerFromScroll = () => {
     if (!timelineRows.length) {
       renderPositionTracker(-1);
       return;
     }
-    const targetOffset = elements.timeline.scrollTop + 42;
+    // offsetTopはスクロール枠ではなく別の祖先基準になる場合がある。
+    // ヘッダーと行を同じ画面座標で比較し、直下に見えている行を選ぶ。
+    const visibleTop = timelineHeader.getBoundingClientRect().bottom;
     let low = 0;
     let high = timelineRows.length - 1;
     while (low < high) {
       const middle = Math.floor((low + high) / 2);
       const row = timelineRows[middle];
-      if (row.offsetTop + row.offsetHeight <= targetOffset) low = middle + 1;
+      if (row.getBoundingClientRect().bottom <= visibleTop) low = middle + 1;
       else high = middle;
     }
     renderPositionTracker(Number(timelineRows[low].dataset.lineIndex));
