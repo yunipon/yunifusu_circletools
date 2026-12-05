@@ -2963,6 +2963,25 @@ function addPlotChar() {
 /**
  * トラック詳細入力欄の追加
  */
+function getPlotTotalLength() {
+  let total = 0;
+  let skipped = 0;
+  document.querySelectorAll('#plot-tracks .p-t-len').forEach(input => {
+    const text = input.value.normalize('NFKC').trim();
+    if (!text) return;
+    const numeric = text.replace(/[,\s]/g, '').replace(/(?:文字|字)$/, '');
+    if (/^[0-9]+$/.test(numeric) && Number.isSafeInteger(Number(numeric))) total += Number(numeric);
+    else skipped++;
+  });
+  return { total, skipped };
+}
+
+function updatePlotTotalLength() {
+  const { total, skipped } = getPlotTotalLength();
+  const display = document.getElementById('plotTotalLength');
+  if (display) display.textContent = `予定文字数の合計：${total.toLocaleString('ja-JP')}字${skipped ? `（数値として読めない${skipped}件は合計対象外）` : ''}`;
+}
+
 function addPlotTrack() {
   const container = document.getElementById('plot-tracks');
   // 現在のトラック数を取得してカウント（表示用）
@@ -2992,7 +3011,7 @@ function addPlotTrack() {
       </div>
       <div>
         <label>目安文字数</label>
-        <input type="text" class="p-t-len" placeholder="文字数" style="width: 100%; box-sizing: border-box;">
+        <input type="text" class="p-t-len" placeholder="文字数" oninput="updatePlotTotalLength()" style="width: 100%; box-sizing: border-box;">
       </div>
     </div>
     
@@ -3002,11 +3021,12 @@ function addPlotTrack() {
     </div>
 
     <button class="btn-danger" style="margin-top: 5px; padding: 2px 10px;" 
-            onclick="this.parentElement.remove(); reindexTracks();">
+            onclick="this.parentElement.remove(); reindexTracks(); updatePlotTotalLength();">
       <span class="material-symbols-outlined" style="font-size: 14px;">delete</span>
     </button>
   `;
   container.appendChild(div);
+  updatePlotTotalLength();
 }
 
 function reindexTracks() {
@@ -3111,6 +3131,8 @@ function generatePlotText() {
     trackRes += "\n";
   });
   if (trackRes) res += "■トラックリスト\n" + trackRes;
+  const plannedLength = getPlotTotalLength();
+  res += `■予定文字数の合計\n${plannedLength.total.toLocaleString('ja-JP')}字${plannedLength.skipped ? `（数値として読めない${plannedLength.skipped}件は合計対象外）` : ''}\n\n`;
 
   // 残りの項目
   addSection('主人公の設定', 'p-hero-setting');
@@ -3304,6 +3326,7 @@ function parseAndFillPlot(text) {
   }
 
   refreshAllCounts();
+  updatePlotTotalLength();
   alert("データをクリアし、取り込みを完了しました。");
 }
 

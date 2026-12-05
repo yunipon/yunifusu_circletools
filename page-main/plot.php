@@ -55,6 +55,7 @@
 
       <div class="rule-card" style="border-left-color: #e67e22;">
         <h4>■ トラックリスト (最大20)</h4>
+        <p id="plotTotalLength" role="status">予定文字数の合計：0字</p>
         <div id="plot-tracks"></div>
         <button class="btn-primary" onclick="addPlotTrack()">+ トラックを追加</button>
       </div>
