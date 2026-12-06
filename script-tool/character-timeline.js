@@ -47,7 +47,27 @@ const elements = {
 };
 
 let currentAnalysis = null;
-let seExpanded = false;
+const MAX_SE_COLUMNS = 4;
+
+function allocateSEColumns(rows, lineTracks) {
+  let slots = Array(MAX_SE_COLUMNS).fill(null);
+  let previousTrack;
+  return rows.map((row, index) => {
+    if (lineTracks[index] !== previousTrack) slots.fill(null);
+    previousTrack = lineTracks[index];
+    const ids = new Set(row.map(item => item.id));
+    slots = slots.map(id => ids.has(id) ? id : null);
+    row.forEach(item => {
+      if (slots.includes(item.id)) return;
+      const free = slots.indexOf(null);
+      if (free !== -1) slots[free] = item.id;
+    });
+    return {
+      slots: slots.map(id => row.find(item => item.id === id) || null),
+      overflow: row.filter(item => !slots.includes(item.id))
+    };
+  });
+}
 
 function analyzeSETimeline(lines, lineTracks, lineKinds) {
   const effects = [];
@@ -122,19 +142,41 @@ function analyzeSETimeline(lines, lineTracks, lineKinds) {
     rows.push(row);
   });
   finishTrack();
-  return { effects, rows, warnings };
+  const layout = allocateSEColumns(rows, lineTracks);
+  let overflowing = false;
+  layout.forEach((row, index) => {
+    if (row.overflow.length && (!overflowing || lineTracks[index] !== lineTracks[index - 1])) {
+      warnings.push(`行${index + 1}：SEの表示が4列を超えています。「＋${row.overflow.length}」から追加のSEを確認してください。`);
+    }
+    overflowing = row.overflow.length > 0;
+  });
+  return { effects, rows, warnings, layout };
 }
 
 function showSEDetails(effect) {
+  const effects = Array.isArray(effect) ? effect : [effect];
   const dialog = document.createElement('dialog');
   dialog.className = 'se-details';
   const title = document.createElement('h3');
-  title.textContent = `S${effect.id + 1}：${effect.name}`;
+  title.textContent = effects.length === 1 ? `S${effects[0].id + 1}：${effects[0].name}` : `表示枠を超えたSE（${effects.length}件）`;
   const detail = document.createElement('p');
-  detail.textContent = effect.ranges.map(range => `${range.track}｜${range.start}行〜${range.end ? `${range.end}行` : '終了未指定'}${range.pauses.map(pause => `\n中断：${pause.start}行／再開：${pause.end ? `${pause.end}行` : '未指定'}`).join('')}`).join('\n\n');
+  detail.textContent = effects.map(item => `${effects.length > 1 ? `S${item.id + 1}：${item.name}\n` : ''}${item.ranges.map(range => `${range.track}｜${range.start}行〜${range.end ? `${range.end}行` : '終了未指定'}${range.pauses.map(pause => `\n中断：${pause.start}行／再開：${pause.end ? `${pause.end}行` : '未指定'}`).join('')}`).join('\n\n')}`).join('\n\n');
   const close = document.createElement('button');
-  close.textContent = '閉じる';
+  close.className = 'se-details-close';
+  close.textContent = '×';
+  close.setAttribute('aria-label', 'SE詳細を閉じる');
   close.onclick = () => dialog.close();
+  const outside = event => {
+    const rect = dialog.getBoundingClientRect();
+    return event.clientX < rect.left || event.clientX > rect.right
+      || event.clientY < rect.top || event.clientY > rect.bottom;
+  };
+  let pressedOutside = false;
+  dialog.addEventListener('pointerdown', event => { pressedOutside = event.target === dialog && outside(event); });
+  dialog.addEventListener('click', event => {
+    if (pressedOutside && event.target === dialog && outside(event)) dialog.close();
+    pressedOutside = false;
+  });
   dialog.append(title, detail, close);
   dialog.addEventListener('close', () => dialog.remove(), { once: true });
   document.body.appendChild(dialog);
@@ -670,8 +712,11 @@ function renderTimeline(track, preserveScroll = false) {
   const analysis = currentAnalysis;
   const sourcePresentations = buildSourcePresentations(analysis);
   const indexes = analysis.lines.map((_, index) => index).filter(index => track === 'all' || analysis.lineTracks[index] === track);
-  const seIds = [...new Set(indexes.flatMap(index => analysis.se.rows[index].map(item => item.id)))].sort((a, b) => a - b);
-  const seWidth = seExpanded ? Math.max(90, seIds.length * 30 + 10) : 60;
+  let seColumnCount = 1;
+  indexes.forEach(index => analysis.se.layout[index].slots.forEach((item, slot) => {
+    if (item) seColumnCount = Math.max(seColumnCount, slot + 1);
+  }));
+  const seWidth = Math.max(60, seColumnCount * 34 + 10);
   const columns = `52px minmax(300px, 2.6fr) repeat(${POSITION_LANES.length}, minmax(62px, .42fr)) ${seWidth}px`;
   const positionHead = POSITION_LANES.map(position => `<div class="continuous-head character-head">${position.label}</div>`).join('');
   const rows = indexes.map(index => {
@@ -701,19 +746,21 @@ function renderTimeline(track, preserveScroll = false) {
       return `<div class="continuous-cell position-cell count-${occupants.length}">${markers}</div>`;
     }).join('');
     const source = sourcePresentations[index];
-    const seRow = analysis.se.rows[index];
-    const seCount = seRow.filter(item => item.playing).length;
-    const seContent = seExpanded ? seIds.map(id => {
-      const item = seRow.find(value => value.id === id);
+    const seLayout = analysis.se.layout[index];
+    const seContent = seLayout.slots.slice(0, seColumnCount).map(item => {
+      const id = item?.id;
       const glyph = item ? ({ 'ここから': '▶', 'ここまで': '■', '中断': 'Ⅱ', '再開': '▶' }[item.action] || '') : '';
       return item ? `<button type="button" class="se-band${item.playing ? '' : ' se-paused'}" data-se-id="${id}" style="--se-hue:${(id * 47 + 165) % 360}" title="${escapeHtml(`S${id + 1}：${analysis.se.effects[id].name}${item.action ? `（${item.action}）` : ''}`)}">S${id + 1}${glyph}</button>` : '<span></span>';
-    }).join('') : (seCount ? `<span class="se-count">SE ${seCount}</span>` : '');
-    return `<div class="continuous-row" data-line-index="${index}" style="grid-template-columns:${columns}"><div class="source-number">${index + 1}</div><div class="source-text ${source.className}" style="${source.style}">${escapeHtml(analysis.lines[index]) || '&nbsp;'}</div>${cells}<div class="continuous-cell se-cell${seExpanded ? ' se-expanded' : ''}" style="${seExpanded ? `grid-template-columns:repeat(${Math.max(1, seIds.length)}, minmax(0, 1fr))` : ''}">${seContent}</div></div>`;
+    }).join('');
+    const overflow = seLayout.overflow.length ? `<button type="button" class="se-overflow" data-se-overflow="${index}" title="追加のSEを確認">＋${seLayout.overflow.length}</button>` : '';
+    return `<div class="continuous-row" data-line-index="${index}" style="grid-template-columns:${columns}"><div class="source-number">${index + 1}</div><div class="source-text ${source.className}" style="${source.style}">${escapeHtml(analysis.lines[index]) || '&nbsp;'}</div>${cells}<div class="continuous-cell se-cell se-expanded" style="grid-template-columns:repeat(${seColumnCount}, minmax(0, 1fr))">${seContent}${overflow}</div></div>`;
   }).join('');
-  elements.timeline.innerHTML = `<div class="continuous-header" style="grid-template-columns:${columns}"><div class="continuous-head">行</div><div class="continuous-head script-head">台本<span class="current-track" aria-label="現在表示中のトラック"></span></div>${positionHead}<div class="continuous-head se-head"><button type="button" class="se-toggle" aria-expanded="${seExpanded}">${seExpanded ? '−' : '＋'} SE</button></div></div>${rows}`;
-  elements.timeline.querySelector('.se-toggle').onclick = () => { seExpanded = !seExpanded; renderTimeline(track, true); };
+  elements.timeline.innerHTML = `<div class="continuous-header" style="grid-template-columns:${columns}"><div class="continuous-head">行</div><div class="continuous-head script-head">台本<span class="current-track" aria-label="現在表示中のトラック"></span></div>${positionHead}<div class="continuous-head se-head">SE</div></div>${rows}`;
   elements.timeline.querySelectorAll('[data-se-id]').forEach(button => {
     button.onclick = () => showSEDetails(analysis.se.effects[Number(button.dataset.seId)]);
+  });
+  elements.timeline.querySelectorAll('[data-se-overflow]').forEach(button => {
+    button.onclick = () => showSEDetails(analysis.se.layout[Number(button.dataset.seOverflow)].overflow.map(item => analysis.se.effects[item.id]));
   });
 
   const timelineRows = Array.from(elements.timeline.querySelectorAll('.continuous-row'));

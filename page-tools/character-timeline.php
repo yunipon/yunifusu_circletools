@@ -4,7 +4,7 @@
 <html lang="ja">
 <head>
   <?php include __DIR__ . '/../header.php'; ?>
-  <link rel="stylesheet" href="../character-timeline.css">
+  <link rel="stylesheet" href="../character-timeline.css?v=<?php echo filemtime(__DIR__ . '/../character-timeline.css'); ?>">
 </head>
 <body>
   <?php include __DIR__ . '/../menu.php'; ?>
@@ -55,7 +55,7 @@
           </div>
         </div>
         <div id="positionTracker" class="position-tracker" hidden></div>
-        <p style="font-size: 12px; color: #667085;">右端の「＋ SE」で内訳を展開できます。S番号をクリックすると全文・範囲を表示します。「ここから／中断／再開／ここまで」付きの◆SEのみ対象です。</p>
+        <p style="font-size: 12px; color: #667085;">SEは右端に最大4列で表示し、空いた列を再利用します。S番号をクリックすると全文・範囲を表示します。4列に収まらないSEは「＋件数」から確認できます。「ここから／中断／再開／ここまで」付きの◆SEのみ対象です。</p>
         <div id="timeline" class="timeline-wrap"></div>
       </section>
 
@@ -66,6 +66,6 @@
     </section>
   </main>
   <?php include __DIR__ . '/../footer.php'; ?>
-  <script src="../script-tool/character-timeline.js"></script>
+  <script src="../script-tool/character-timeline.js?v=<?php echo filemtime(__DIR__ . '/../script-tool/character-timeline.js'); ?>"></script>
 </body>
 </html>
