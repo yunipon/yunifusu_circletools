@@ -716,8 +716,8 @@ function renderTimeline(track, preserveScroll = false) {
   indexes.forEach(index => analysis.se.layout[index].slots.forEach((item, slot) => {
     if (item) seColumnCount = Math.max(seColumnCount, slot + 1);
   }));
-  const seWidth = Math.max(60, seColumnCount * 34 + 10);
-  const columns = `52px minmax(300px, 2.6fr) repeat(${POSITION_LANES.length}, minmax(62px, .42fr)) ${seWidth}px`;
+  const seWidth = Math.max(80, seColumnCount * 46 + 10);
+  const columns = `52px minmax(300px, 2.6fr) repeat(${POSITION_LANES.length}, minmax(54px, .34fr)) ${seWidth}px`;
   const positionHead = POSITION_LANES.map(position => `<div class="continuous-head character-head">${position.label}</div>`).join('');
   const rows = indexes.map(index => {
     const statuses = analysis.continuousStatuses[index];
