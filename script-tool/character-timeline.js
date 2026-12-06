@@ -47,6 +47,99 @@ const elements = {
 };
 
 let currentAnalysis = null;
+let seExpanded = false;
+
+function analyzeSETimeline(lines, lineTracks, lineKinds) {
+  const effects = [];
+  const byName = new Map();
+  const state = new Map();
+  const rows = [];
+  const warnings = [];
+  let track = null;
+  const keyOf = text => text.normalize('NFKC').replace(/[\s\u200B]+/g, '');
+  const finishTrack = () => {
+    state.forEach(item => warnings.push(`行${item.start}：SE「${effects[item.id].name}」に「ここまで」がありません。`));
+    state.clear();
+  };
+  lines.forEach((line, index) => {
+    if (track !== lineTracks[index]) {
+      finishTrack();
+      track = lineTracks[index];
+    }
+    let event = null;
+    const text = line.replace(/^[\s\u200B]+/, '').trimEnd();
+    const marker = lineKinds[index] !== 'comment'
+      ? text.match(/^◆SE\s*[：:](.*?)(ここから|ここまで|中断|再開)[\s　]*$/i) : null;
+    if (marker) {
+      const name = marker[1].trim();
+      const action = marker[2];
+      let key = keyOf(name);
+      // 名前省略は、対象を一意に判断できる場合だけ許可する。
+      if (!key && action !== 'ここから') {
+        const candidates = [...state.entries()].filter(([, item]) => action === '再開' ? item.paused : action === '中断' ? !item.paused : true);
+        if (candidates.length === 1) key = candidates[0][0];
+      }
+      const current = state.get(key);
+      if (action === 'ここから') {
+        if (!key || current) {
+          warnings.push(`行${index + 1}：SE名が空、または同じSEがすでに開始されています。`);
+        } else {
+          if (!byName.has(key)) {
+            byName.set(key, effects.length);
+            effects.push({ id: effects.length, name, ranges: [] });
+          }
+          const id = byName.get(key);
+          const range = { track, start: index + 1, end: null, pauses: [] };
+          effects[id].ranges.push(range);
+          state.set(key, { id, start: index + 1, paused: false, range });
+          event = { id, action, playing: true };
+        }
+      } else if (!current) {
+        warnings.push(`行${index + 1}：SE「${name || '名前省略'}」の対象を特定できません。`);
+      } else if (action === '中断' && !current.paused) {
+        current.paused = true;
+        current.range.pauses.push({ start: index + 1, end: null });
+        event = { id: current.id, action, playing: false };
+      } else if (action === '再開' && current.paused) {
+        current.paused = false;
+        current.range.pauses[current.range.pauses.length - 1].end = index + 1;
+        event = { id: current.id, action, playing: true };
+      } else if (action === 'ここまで') {
+        current.range.end = index + 1;
+        if (current.paused) warnings.push(`行${index + 1}：SE「${effects[current.id].name}」が中断のまま終了しています。`);
+        event = { id: current.id, action, playing: !current.paused };
+        state.delete(key);
+      } else {
+        warnings.push(`行${index + 1}：SE「${name}」の中断・再開の順序が不正です。`);
+      }
+    }
+    const row = [...state.values()].filter(item => !item.paused).map(item => ({ id: item.id, action: '', playing: true }));
+    if (event) {
+      const existing = row.findIndex(item => item.id === event.id);
+      if (existing >= 0) row[existing] = event;
+      else row.push(event);
+    }
+    rows.push(row);
+  });
+  finishTrack();
+  return { effects, rows, warnings };
+}
+
+function showSEDetails(effect) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'se-details';
+  const title = document.createElement('h3');
+  title.textContent = `S${effect.id + 1}：${effect.name}`;
+  const detail = document.createElement('p');
+  detail.textContent = effect.ranges.map(range => `${range.track}｜${range.start}行〜${range.end ? `${range.end}行` : '終了未指定'}${range.pauses.map(pause => `\n中断：${pause.start}行／再開：${pause.end ? `${pause.end}行` : '未指定'}`).join('')}`).join('\n\n');
+  const close = document.createElement('button');
+  close.textContent = '閉じる';
+  close.onclick = () => dialog.close();
+  dialog.append(title, detail, close);
+  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  document.body.appendChild(dialog);
+  dialog.showModal();
+}
 
 const POSITION_LANES = [
   { key: 'left', label: '左' },
@@ -457,7 +550,9 @@ function analyzeScript(text) {
     positionHistory.push({ ...latestPositions });
   });
 
-  return { lines, characters, tracks, events, warnings, lineStatuses, continuousStatuses, positionHistory, lineTracks, lineKinds, lineSpeakers, positionChanges, materialDefinitions };
+  const se = analyzeSETimeline(lines, lineTracks, lineKinds);
+  warnings.push(...se.warnings);
+  return { lines, characters, tracks, events, warnings, lineStatuses, continuousStatuses, positionHistory, lineTracks, lineKinds, lineSpeakers, positionChanges, materialDefinitions, se };
 }
 
 function aggregate(analysis) {
@@ -569,11 +664,15 @@ function buildSourcePresentations(analysis) {
   });
 }
 
-function renderTimeline(track) {
+function renderTimeline(track, preserveScroll = false) {
+  const scrollTop = preserveScroll ? elements.timeline.scrollTop : 0;
+  const scrollLeft = preserveScroll ? elements.timeline.scrollLeft : 0;
   const analysis = currentAnalysis;
   const sourcePresentations = buildSourcePresentations(analysis);
   const indexes = analysis.lines.map((_, index) => index).filter(index => track === 'all' || analysis.lineTracks[index] === track);
-  const columns = `52px minmax(300px, 2.6fr) repeat(${POSITION_LANES.length}, minmax(62px, .42fr))`;
+  const seIds = [...new Set(indexes.flatMap(index => analysis.se.rows[index].map(item => item.id)))].sort((a, b) => a - b);
+  const seWidth = seExpanded ? Math.max(90, seIds.length * 30 + 10) : 60;
+  const columns = `52px minmax(300px, 2.6fr) repeat(${POSITION_LANES.length}, minmax(62px, .42fr)) ${seWidth}px`;
   const positionHead = POSITION_LANES.map(position => `<div class="continuous-head character-head">${position.label}</div>`).join('');
   const rows = indexes.map(index => {
     const statuses = analysis.continuousStatuses[index];
@@ -602,9 +701,20 @@ function renderTimeline(track) {
       return `<div class="continuous-cell position-cell count-${occupants.length}">${markers}</div>`;
     }).join('');
     const source = sourcePresentations[index];
-    return `<div class="continuous-row" data-line-index="${index}" style="grid-template-columns:${columns}"><div class="source-number">${index + 1}</div><div class="source-text ${source.className}" style="${source.style}">${escapeHtml(analysis.lines[index]) || '&nbsp;'}</div>${cells}</div>`;
+    const seRow = analysis.se.rows[index];
+    const seCount = seRow.filter(item => item.playing).length;
+    const seContent = seExpanded ? seIds.map(id => {
+      const item = seRow.find(value => value.id === id);
+      const glyph = item ? ({ 'ここから': '▶', 'ここまで': '■', '中断': 'Ⅱ', '再開': '▶' }[item.action] || '') : '';
+      return item ? `<button type="button" class="se-band${item.playing ? '' : ' se-paused'}" data-se-id="${id}" style="--se-hue:${(id * 47 + 165) % 360}" title="${escapeHtml(`S${id + 1}：${analysis.se.effects[id].name}${item.action ? `（${item.action}）` : ''}`)}">S${id + 1}${glyph}</button>` : '<span></span>';
+    }).join('') : (seCount ? `<span class="se-count">SE ${seCount}</span>` : '');
+    return `<div class="continuous-row" data-line-index="${index}" style="grid-template-columns:${columns}"><div class="source-number">${index + 1}</div><div class="source-text ${source.className}" style="${source.style}">${escapeHtml(analysis.lines[index]) || '&nbsp;'}</div>${cells}<div class="continuous-cell se-cell${seExpanded ? ' se-expanded' : ''}" style="${seExpanded ? `grid-template-columns:repeat(${Math.max(1, seIds.length)}, minmax(0, 1fr))` : ''}">${seContent}</div></div>`;
   }).join('');
-  elements.timeline.innerHTML = `<div class="continuous-header" style="grid-template-columns:${columns}"><div class="continuous-head">行</div><div class="continuous-head script-head">台本<span class="current-track" aria-label="現在表示中のトラック"></span></div>${positionHead}</div>${rows}`;
+  elements.timeline.innerHTML = `<div class="continuous-header" style="grid-template-columns:${columns}"><div class="continuous-head">行</div><div class="continuous-head script-head">台本<span class="current-track" aria-label="現在表示中のトラック"></span></div>${positionHead}<div class="continuous-head se-head"><button type="button" class="se-toggle" aria-expanded="${seExpanded}">${seExpanded ? '−' : '＋'} SE</button></div></div>${rows}`;
+  elements.timeline.querySelector('.se-toggle').onclick = () => { seExpanded = !seExpanded; renderTimeline(track, true); };
+  elements.timeline.querySelectorAll('[data-se-id]').forEach(button => {
+    button.onclick = () => showSEDetails(analysis.se.effects[Number(button.dataset.seId)]);
+  });
 
   const timelineRows = Array.from(elements.timeline.querySelectorAll('.continuous-row'));
   const timelineHeader = elements.timeline.querySelector('.continuous-header');
@@ -634,7 +744,9 @@ function renderTimeline(track) {
       updateTrackerFromScroll();
     });
   };
-  renderPositionTracker(indexes[0] ?? -1);
+  elements.timeline.scrollTop = scrollTop;
+  elements.timeline.scrollLeft = scrollLeft;
+  updateTrackerFromScroll();
 }
 
 function renderPositionTracker(lineIndex) {

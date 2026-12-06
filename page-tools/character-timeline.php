@@ -55,6 +55,7 @@
           </div>
         </div>
         <div id="positionTracker" class="position-tracker" hidden></div>
+        <p style="font-size: 12px; color: #667085;">右端の「＋ SE」で内訳を展開できます。S番号をクリックすると全文・範囲を表示します。「ここから／中断／再開／ここまで」付きの◆SEのみ対象です。</p>
         <div id="timeline" class="timeline-wrap"></div>
       </section>
 
