@@ -2963,14 +2963,19 @@ function addPlotChar() {
 /**
  * トラック詳細入力欄の追加
  */
+function parsePlotLength(value) {
+  const numeric = value.normalize('NFKC').trim().replace(/[,\s]/g, '').replace(/(?:文字|字)$/, '');
+  return /^[0-9]+$/.test(numeric) && Number.isSafeInteger(Number(numeric)) ? Number(numeric) : null;
+}
+
 function getPlotTotalLength() {
   let total = 0;
   let skipped = 0;
   document.querySelectorAll('#plot-tracks .p-t-len').forEach(input => {
     const text = input.value.normalize('NFKC').trim();
     if (!text) return;
-    const numeric = text.replace(/[,\s]/g, '').replace(/(?:文字|字)$/, '');
-    if (/^[0-9]+$/.test(numeric) && Number.isSafeInteger(Number(numeric))) total += Number(numeric);
+    const numeric = parsePlotLength(text);
+    if (numeric !== null) total += numeric;
     else skipped++;
   });
   return { total, skipped };
@@ -2980,6 +2985,16 @@ function updatePlotTotalLength() {
   const { total, skipped } = getPlotTotalLength();
   const display = document.getElementById('plotTotalLength');
   if (display) display.textContent = `予定文字数の合計：${total.toLocaleString('ja-JP')}字${skipped ? `（数値として読めない${skipped}件は合計対象外）` : ''}`;
+  let cumulative = 0;
+  let cumulativeSkipped = 0;
+  document.querySelectorAll('#plot-tracks .plot-track-item').forEach(track => {
+    const value = track.querySelector('.p-t-len')?.value || '';
+    const numeric = parsePlotLength(value);
+    if (numeric !== null) cumulative += numeric;
+    else if (value.trim()) cumulativeSkipped++;
+    const label = track.querySelector('.p-t-cumulative');
+    if (label) label.textContent = `このトラックまでの累計：${cumulative.toLocaleString('ja-JP')}字${cumulativeSkipped ? `（数値として読めない${cumulativeSkipped}件は合計対象外）` : ''}`;
+  });
 }
 
 function addPlotTrack() {
@@ -3012,6 +3027,7 @@ function addPlotTrack() {
       <div>
         <label>目安文字数</label>
         <input type="text" class="p-t-len" placeholder="文字数" oninput="updatePlotTotalLength()" style="width: 100%; box-sizing: border-box;">
+        <div class="p-t-cumulative" role="status" style="margin-top: 5px; font-size: 0.85rem; color: #555;">このトラックまでの累計：0字</div>
       </div>
     </div>
     
