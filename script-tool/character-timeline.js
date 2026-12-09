@@ -235,6 +235,29 @@ function positionMapPoint(position) {
 
 let positionMapLineIndex = -1;
 
+function fitPositionMapToViewport() {
+  const panel = document.getElementById('positionMapPanel');
+  if (!panel || !panel.getClientRects().length) return;
+  const viewport = window.visualViewport;
+  const width = viewport?.width || document.documentElement.clientWidth;
+  const height = viewport?.height || document.documentElement.clientHeight;
+  const left = viewport?.offsetLeft || 0;
+  const top = viewport?.offsetTop || 0;
+  const gap = Math.min(12, width / 10, height / 10);
+  panel.style.width = `${Math.min(290, width - gap * 2)}px`;
+  panel.style.maxWidth = `${width - gap * 2}px`;
+  panel.style.maxHeight = `${Math.max(40, height - gap * 2)}px`;
+  const rect = panel.getBoundingClientRect();
+  panel.style.right = 'auto';
+  panel.style.bottom = 'auto';
+  panel.style.left = `${Math.max(left + gap, left + width - rect.width - gap)}px`;
+  panel.style.top = `${Math.max(top + gap, top + height - rect.height - gap)}px`;
+}
+
+window.addEventListener('resize', fitPositionMapToViewport);
+window.visualViewport?.addEventListener('resize', fitPositionMapToViewport);
+window.visualViewport?.addEventListener('scroll', fitPositionMapToViewport);
+
 function rotateMapPoint(point, degrees) {
   const radians = degrees * Math.PI / 180;
   return { ...point, x: 150 + (point.x - 150) * Math.cos(radians) - (point.y - 150) * Math.sin(radians),
@@ -340,6 +363,9 @@ function renderPositionMap(lineIndex) {
   });
   old.forEach(node => node.remove());
   caption.textContent = `${currentAnalysis.lineTracks[lineIndex]}・${lineIndex + 1}行目${rotateListener && !anchorPoint ? '｜基準キャラの位置待ち' : ''}${unknown.length ? `｜位置未指定：${unknown.join('、')}` : ''}`;
+  const panel = document.getElementById('positionMapPanel');
+  if (panel) panel.ontoggle = fitPositionMapToViewport;
+  fitPositionMapToViewport();
 }
 
 function normalizeTrackName(line, order) {
