@@ -57,6 +57,7 @@
         <div id="positionTracker" class="position-tracker" hidden></div>
         <details id="positionMapPanel" class="position-map-panel" open>
           <summary>立ち位置マップ（試作）</summary>
+          <p class="position-map-help">台本の行をクリックすると、その行の配置を表示します。表をスクロールすると追従表示に戻ります。</p>
           <label class="map-control">表示方式<select id="positionMapMode"><option value="characters">キャラクターを移動</option><option value="listener">主人公を回転</option></select></label>
           <label id="positionMapAnchorControl" class="map-control" hidden>基準キャラ<select id="positionMapAnchor"></select></label>
           <p id="positionMapCaption" class="position-map-caption"></p>

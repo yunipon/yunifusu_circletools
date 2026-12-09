@@ -254,6 +254,10 @@ body {
 .se-details p { white-space: pre-wrap; }
 .se-details::backdrop { background: #0006; }
 .continuous-row { min-height: 30px; border-bottom: 1px solid #edf0f3; }
+.continuous-row .source-text, .continuous-row .source-number { cursor: pointer; }
+.continuous-row.map-selected-row { box-shadow: inset 0 0 0 2px #6295db; }
+.continuous-row.map-selected-row .source-number { background: #dceaff; color: #244d86; font-weight: 700; }
+.continuous-row .source-text:focus-visible { outline: 2px solid #6295db; outline-offset: -2px; }
 .source-number, .source-text, .continuous-cell {
   min-width: 0;
   padding: 4px 5px;

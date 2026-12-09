@@ -885,6 +885,35 @@ function renderTimeline(track, preserveScroll = false) {
   });
 
   const timelineRows = Array.from(elements.timeline.querySelectorAll('.continuous-row'));
+  let selectedRow = null;
+  const clearSelection = () => {
+    if (selectedRow) selectedRow.classList.remove('map-selected-row');
+    selectedRow = null;
+  };
+  const selectSourceRow = source => {
+    const row = source.closest('.continuous-row');
+    if (!row) return;
+    clearSelection();
+    selectedRow = row;
+    row.classList.add('map-selected-row');
+    renderPositionTracker(Number(row.dataset.lineIndex));
+  };
+  timelineRows.forEach(row => {
+    const source = row.querySelector('.source-text');
+    source.tabIndex = 0;
+    source.setAttribute('role', 'button');
+    source.setAttribute('aria-label', `${Number(row.dataset.lineIndex) + 1}行目の立ち位置を表示`);
+  });
+  elements.timeline.onclick = event => {
+    const source = event.target.closest('.source-text, .source-number');
+    if (source && elements.timeline.contains(source)) selectSourceRow(source);
+  };
+  elements.timeline.onkeydown = event => {
+    if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('.source-text')) {
+      event.preventDefault();
+      selectSourceRow(event.target);
+    }
+  };
   const timelineHeader = elements.timeline.querySelector('.continuous-header');
   const updateTrackerFromScroll = () => {
     if (!timelineRows.length) {
@@ -906,6 +935,7 @@ function renderTimeline(track, preserveScroll = false) {
   };
   let scrollFrame = 0;
   elements.timeline.onscroll = () => {
+    clearSelection();
     if (scrollFrame) return;
     scrollFrame = requestAnimationFrame(() => {
       scrollFrame = 0;
