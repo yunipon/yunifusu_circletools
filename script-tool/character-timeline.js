@@ -642,9 +642,24 @@ function analyzeScript(text) {
 
       // 同時区間では、区間内に登場する全キャラクターが全行で再生中。
       // ループ/BGVが明示されている行だけはBGV表示を優先する。
+      const currentPositions = {};
+      Object.entries(statuses).forEach(([name, status]) => {
+        // 出番より前の行には、そのキャラの区間内の最初の位置を補う。
+        let firstPosition = '';
+        for (let rowIndex = simultaneous.start - 1; rowIndex < lineNumber; rowIndex++) {
+          const existing = lineStatuses[rowIndex][name];
+          if (existing?.position && existing.position !== '位置未指定') {
+            firstPosition = existing.position;
+            break;
+          }
+        }
+        currentPositions[name] = firstPosition || simultaneous.positions[name] || status.position || '位置未指定';
+      });
       for (let rowIndex = simultaneous.start - 1; rowIndex < lineNumber; rowIndex += 1) {
         Object.entries(statuses).forEach(([name, status]) => {
           const existing = lineStatuses[rowIndex][name];
+          // 行順で更新し、以後の空白行・ト書きにもその時点の位置を引き継ぐ。
+          if (existing?.position) currentPositions[name] = existing.position;
           if (existing?.mode === 'bgv') return;
           if (status.mode === 'bgv' && simultaneous.interruptedLoops.has(name)) {
             if (!simultaneous.seenCharacters.has(name)) return;
@@ -652,7 +667,7 @@ function analyzeScript(text) {
           }
           lineStatuses[rowIndex][name] = {
             mode: 'simultaneous',
-            position: existing?.position || status.position || '位置未指定',
+            position: currentPositions[name],
             label: ''
           };
         });
