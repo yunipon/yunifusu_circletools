@@ -204,8 +204,8 @@ function characterSoftColor(name, characters) {
 
 function positionVisual(position) {
   const value = String(position || '').normalize('NFKC').replace(/\s/g, '');
-  let lane = 'unknown';
-  if (/背後|後方/.test(value)) lane = 'unknown';
+  let lane = value && value !== '位置未指定' ? 'front' : 'unknown';
+  if (/背後|後方|後ろ/.test(value)) lane = 'unknown';
   else if (/正面左寄り|正面左|左寄り/.test(value)) lane = 'front-left';
   else if (/正面右寄り|正面右|右寄り/.test(value)) lane = 'front-right';
   else if (/正面/.test(value)) lane = 'front';
