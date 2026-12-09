@@ -218,7 +218,148 @@ function positionVisual(position) {
   if (/密着|至近/.test(value)) { distance = '密着'; strength = 100; }
   else if (/近く|近距離|近め/.test(value)) { distance = '近'; strength = 76; }
   else if (/遠く|遠距離|遠め/.test(value)) { distance = '遠'; strength = 30; }
-  return { lane, vertical, distance, strength };
+  const rearSide = /背後|後方|後ろ/.test(value) ? (/左/.test(value) ? 'left' : /右/.test(value) ? 'right' : 'center') : null;
+  return { lane, vertical, distance, strength, rearSide };
+}
+
+function positionMapPoint(position) {
+  const visual = positionVisual(position);
+  if (!position || position === '位置未指定') return null;
+  const angle = visual.rearSide
+    ? ({ left: 135, right: 45, center: 90 }[visual.rearSide])
+    : ({ front: -90, 'front-left': -135, 'front-right': -45, left: 180, right: 0 }[visual.lane] ?? 90);
+  const radius = { '密着': 64, '近': 82, '通常': 101, '遠': 119 }[visual.distance];
+  const radians = angle * Math.PI / 180;
+  return { x: 150 + Math.cos(radians) * radius, y: 150 + Math.sin(radians) * radius, visual };
+}
+
+let positionMapLineIndex = -1;
+
+function rotateMapPoint(point, degrees) {
+  const radians = degrees * Math.PI / 180;
+  return { ...point, x: 150 + (point.x - 150) * Math.cos(radians) - (point.y - 150) * Math.sin(radians),
+    y: 150 + (point.x - 150) * Math.sin(radians) + (point.y - 150) * Math.cos(radians) };
+}
+
+function getMapLookahead(analysis, lineIndex) {
+  let start = lineIndex;
+  while (start > 0 && analysis.lineKinds[start] !== 'track') start--;
+  let turn = -1;
+  for (let index = start; index <= lineIndex; index++) {
+    if (analysis.lineKinds[index] !== 'comment'
+        && /^《状況[：:]\s*主人公が振り返る[。！!]?\s*》$/.test(analysis.lines[index].replace(/^[\s\u200B]+/, '').trimEnd())) turn = index;
+  }
+  const result = {};
+  if (turn < 0) return result;
+  let speaker = '';
+  const next = new Map();
+  for (let index = turn; index < analysis.lines.length; index++) {
+    if (index > turn && analysis.lineKinds[index] === 'track') break;
+    if (analysis.lineSpeakers[index]) speaker = analysis.lineSpeakers[index];
+    if (!speaker || next.has(speaker)) continue;
+    let position = null;
+    if (analysis.lineKinds[index] === 'speaker') position = findSpeakerBlockPosition(analysis.lines, index);
+    else if (analysis.lineKinds[index] === 'position') position = analysis.positionHistory[index]?.[speaker];
+    if (positionMapPoint(position)) next.set(speaker, { index, position });
+  }
+  next.forEach((item, name) => {
+    const current = analysis.positionHistory[lineIndex]?.[name];
+    if (item.index <= lineIndex || !positionMapPoint(current)) return;
+    const future = positionMapPoint(item.position);
+    const present = positionMapPoint(current);
+    const radius = Math.hypot(present.x - 150, present.y - 150);
+    const angle = Math.atan2(future.y - 150, future.x - 150);
+    result[name] = { ...present, x: 150 + Math.cos(angle) * radius, y: 150 + Math.sin(angle) * radius };
+  });
+  return result;
+}
+
+function renderPositionMap(lineIndex) {
+  positionMapLineIndex = lineIndex;
+  const layer = document.getElementById('positionMapCharacters');
+  const caption = document.getElementById('positionMapCaption');
+  if (!layer || !caption) return;
+  if (!currentAnalysis || lineIndex < 0) { layer.replaceChildren(); caption.textContent = ''; return; }
+  const positions = currentAnalysis.positionHistory[lineIndex] || {};
+  const statuses = currentAnalysis.continuousStatuses[lineIndex] || {};
+  const mode = document.getElementById('positionMapMode');
+  const anchor = document.getElementById('positionMapAnchor');
+  if (anchor && anchor.dataset.names !== JSON.stringify(currentAnalysis.characters)) {
+    const selected = anchor.value;
+    anchor.replaceChildren();
+    currentAnalysis.characters.forEach(name => {
+      const option = document.createElement('option');
+      option.value = name;
+      option.textContent = name;
+      anchor.appendChild(option);
+    });
+    if (currentAnalysis.characters.includes(selected)) anchor.value = selected;
+    anchor.dataset.names = JSON.stringify(currentAnalysis.characters);
+  }
+  const rotateListener = mode?.value === 'listener';
+  const control = document.getElementById('positionMapAnchorControl');
+  if (control) control.hidden = !rotateListener;
+  const lookahead = document.getElementById('positionMapLookahead');
+  const lookaheadControl = document.getElementById('positionMapLookaheadControl');
+  if (lookaheadControl) lookaheadControl.hidden = !rotateListener;
+  const inferred = rotateListener && lookahead?.checked ? getMapLookahead(currentAnalysis, lineIndex) : {};
+  const anchorPosition = anchor ? statuses[anchor.value]?.position || positions[anchor.value] : null;
+  const anchorPoint = inferred[anchor?.value] || positionMapPoint(anchorPosition);
+  const rotation = rotateListener && anchorPoint ? -90 - Math.atan2(anchorPoint.y - 150, anchorPoint.x - 150) * 180 / Math.PI : 0;
+  document.getElementById('mapHead')?.setAttribute('transform', `rotate(${rotation} 150 150)`);
+  [['mapFrontLabel', 150, 14], ['mapRearLabel', 150, 290], ['mapLeftLabel', 12, 154], ['mapRightLabel', 288, 154]].forEach(([id, x, y]) => {
+    const label = document.getElementById(id);
+    const p = rotateMapPoint({ x, y }, rotation);
+    if (label) { label.setAttribute('x', p.x); label.setAttribute('y', p.y); }
+  });
+  [mode, anchor, lookahead].forEach(select => {
+    if (select) select.onchange = () => renderPositionMap(positionMapLineIndex);
+  });
+  const placed = [];
+  const unknown = [];
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = (tag, attrs, text) => {
+    const node = document.createElementNS(ns, tag);
+    Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, String(value)));
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+  const old = new Map([...layer.children].map(node => [node.dataset.character, node]));
+  currentAnalysis.characters.forEach(name => {
+    const position = statuses[name]?.position || positions[name];
+    if (!position) return;
+    const originalPoint = inferred[name] || positionMapPoint(position);
+    if (!originalPoint) { unknown.push(name); return; }
+    const point = rotateMapPoint(originalPoint, rotation);
+    let { x, y } = point;
+    // キャラ順に配置し、同じ位置の顔が重なり切らないようにずらす。
+    for (let attempt = 0; attempt < 30 && placed.some(p => Math.hypot(x - p.x, y - p.y) < 31); attempt++) {
+      const angle = attempt * 2.4;
+      const offset = 16 + Math.floor(attempt / 5) * 8;
+      x = Math.max(28, Math.min(272, point.x + Math.cos(angle) * offset));
+      y = Math.max(30, Math.min(269, point.y + Math.sin(angle) * offset));
+    }
+    placed.push({ x, y });
+    const color = characterColor(name, currentAnalysis.characters);
+    const mode = statuses[name]?.mode;
+    const active = Boolean(mode && mode !== 'hold');
+    let group = old.get(name);
+    if (!group) { group = svg('g', {}); group.dataset.character = name; layer.appendChild(group); }
+    old.delete(name);
+    group.replaceChildren();
+    group.appendChild(svg('title', {}, `${name}｜${position}${inferred[name] ? '（前後左右は次の位置指定から推定）' : active ? '' : '（最終位置）'}`));
+    group.appendChild(svg('line', { x1: x, y1: y, x2: point.x, y2: point.y, stroke: color, 'stroke-width': 1, opacity: .55 }));
+    const face = svg('g', { class: `map-face${active ? '' : ' map-waiting'}`, transform: `translate(${x},${y})` });
+    if (mode === 'bgv') face.appendChild(svg('circle', { r: 17, fill: 'none', stroke: color, 'stroke-dasharray': '3 3', 'stroke-width': 2 }));
+    face.appendChild(svg('circle', { r: 13, fill: active ? color : '#fff', stroke: color, 'stroke-width': 2 }));
+    const ink = active ? '#fff' : color;
+    face.appendChild(svg('path', { d: 'M-5 -3 h1 M4 -3 h1 M-5 3 Q0 8 5 3', stroke: ink, 'stroke-width': 2, fill: 'none', 'stroke-linecap': 'round' }));
+    face.appendChild(svg('text', { x: 18, y: 0, class: 'map-height', fill: color }, point.visual.vertical));
+    face.appendChild(svg('text', { x: 0, y: 26, class: 'map-name', fill: color }, name + (inferred[name] ? '（推定）' : '')));
+    group.appendChild(face);
+  });
+  old.forEach(node => node.remove());
+  caption.textContent = `${currentAnalysis.lineTracks[lineIndex]}・${lineIndex + 1}行目${rotateListener && !anchorPoint ? '｜基準キャラの位置待ち' : ''}${Object.keys(inferred).length ? `｜先取り推定：${Object.keys(inferred).join('、')}` : ''}${unknown.length ? `｜位置未指定：${unknown.join('、')}` : ''}`;
 }
 
 function normalizeTrackName(line, order) {
@@ -797,6 +938,7 @@ function renderTimeline(track, preserveScroll = false) {
 }
 
 function renderPositionTracker(lineIndex) {
+  renderPositionMap(lineIndex);
   const currentTrack = elements.timeline.querySelector('.current-track');
   if (currentTrack) {
     currentTrack.textContent = currentAnalysis && lineIndex >= 0

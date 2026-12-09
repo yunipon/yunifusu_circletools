@@ -196,6 +196,19 @@ body {
 }
 .tracker-item i { width: 9px; height: 9px; border-radius: 50%; }
 .tracker-item strong { font-size: 10px; }
+.position-map-panel { position: fixed; right: 16px; bottom: 16px; width: 290px; max-width: calc(100vw - 32px); max-height: 75vh; overflow: auto; z-index: 20; padding: 10px 12px; border: 1px solid #b7c9e2; border-radius: 12px; background: #fffffff5; box-shadow: 0 5px 24px #1d293326; }
+.position-map-panel summary { cursor: pointer; font-size: 13px; font-weight: 700; }
+.map-control { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 11px; }
+.map-control[hidden] { display: none; }
+.app-shell .map-control select { min-width: 0; flex: 1; padding: 3px; font-size: 11px; }
+.position-map-caption, .position-map-help { font-size: 10px; color: #667085; margin: 5px 0; }
+#positionMap { width: 100%; display: block; }
+.map-distance-ring { fill: none; stroke: #dde4ec; stroke-dasharray: 3 4; }
+.map-axis { text-anchor: middle; font-size: 10px; fill: #667085; stroke: none; }
+.map-head { fill: #edf1f7; stroke: #8896a9; stroke-width: 2; }
+.map-name { font-size: 10px; font-weight: 700; text-anchor: middle; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+.map-height { font-size: 13px; font-weight: 700; }
+.map-waiting { opacity: .55; }
 .continuous-header, .continuous-row {
   display: grid;
   width: 100%;
