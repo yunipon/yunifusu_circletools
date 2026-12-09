@@ -203,7 +203,10 @@ function characterSoftColor(name, characters) {
 }
 
 function positionVisual(position) {
-  const value = String(position || '').normalize('NFKC').replace(/\s/g, '');
+  const normalized = String(position || '').normalize('NFKC');
+  const value = normalized.replace(/\s/g, '');
+  const standaloneNear = /(?:^|[\s\u200B・、,：:／/|｜()（）])近(?=$|[\s\u200B・、,：:／/|｜()（）])/.test(normalized);
+  const standaloneFar = /(?:^|[\s\u200B・、,：:／/|｜()（）])遠(?=$|[\s\u200B・、,：:／/|｜()（）])/.test(normalized);
   let lane = value && value !== '位置未指定' ? 'front' : 'unknown';
   if (/背後|後方|後ろ/.test(value)) lane = 'unknown';
   else if (/正面左寄り|正面左|左寄り/.test(value)) lane = 'front-left';
@@ -216,8 +219,8 @@ function positionVisual(position) {
   let distance = '通常';
   let strength = 55;
   if (/密着|至近/.test(value)) { distance = '密着'; strength = 100; }
-  else if (/近く|近距離|近め/.test(value)) { distance = '近'; strength = 76; }
-  else if (/遠く|遠距離|遠め/.test(value)) { distance = '遠'; strength = 30; }
+  else if (/近く|近い|近距離|近め/.test(value) || standaloneNear) { distance = '近'; strength = 76; }
+  else if (/遠く|遠い|遠距離|遠め/.test(value) || standaloneFar) { distance = '遠'; strength = 30; }
   const rearSide = /背後|後方|後ろ/.test(value) ? (/左/.test(value) ? 'left' : /右/.test(value) ? 'right' : 'center') : null;
   return { lane, vertical, distance, strength, rearSide };
 }
