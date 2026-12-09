@@ -59,8 +59,6 @@
           <summary>立ち位置マップ（試作）</summary>
           <label class="map-control">表示方式<select id="positionMapMode"><option value="characters">キャラクターを移動</option><option value="listener">主人公を回転</option></select></label>
           <label id="positionMapAnchorControl" class="map-control" hidden>基準キャラ<select id="positionMapAnchor"></select></label>
-          <label id="positionMapLookaheadControl" class="map-control" hidden><input type="checkbox" id="positionMapLookahead"> 先取り補正（試作）</label>
-          <p class="position-map-help">先取り補正は初期オフです。《状況：主人公が振り返る》の行から、同じトラックの次の位置指示にある方向だけを先取りします。距離・上下は維持します。未登場キャラは先に表示しません。</p>
           <p id="positionMapCaption" class="position-map-caption"></p>
           <svg id="positionMap" viewBox="0 0 300 300" role="img" aria-label="マイクを中心としたキャラクターの立ち位置">
             <circle cx="150" cy="150" r="119" class="map-distance-ring"/>

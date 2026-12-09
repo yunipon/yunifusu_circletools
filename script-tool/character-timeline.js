@@ -241,38 +241,6 @@ function rotateMapPoint(point, degrees) {
     y: 150 + (point.x - 150) * Math.sin(radians) + (point.y - 150) * Math.cos(radians) };
 }
 
-function getMapLookahead(analysis, lineIndex) {
-  let start = lineIndex;
-  while (start > 0 && analysis.lineKinds[start] !== 'track') start--;
-  let turn = -1;
-  for (let index = start; index <= lineIndex; index++) {
-    if (analysis.lineKinds[index] !== 'comment'
-        && /^《状況[：:]\s*主人公が振り返る[。！!]?\s*》$/.test(analysis.lines[index].replace(/^[\s\u200B]+/, '').trimEnd())) turn = index;
-  }
-  const result = {};
-  if (turn < 0) return result;
-  let speaker = '';
-  const next = new Map();
-  for (let index = turn; index < analysis.lines.length; index++) {
-    if (index > turn && analysis.lineKinds[index] === 'track') break;
-    if (analysis.lineSpeakers[index]) speaker = analysis.lineSpeakers[index];
-    if (!speaker || next.has(speaker)) continue;
-    let position = null;
-    if (analysis.lineKinds[index] === 'speaker') position = findSpeakerBlockPosition(analysis.lines, index);
-    else if (analysis.lineKinds[index] === 'position') position = analysis.positionHistory[index]?.[speaker];
-    if (positionMapPoint(position)) next.set(speaker, { index, position });
-  }
-  next.forEach((item, name) => {
-    const current = analysis.positionHistory[lineIndex]?.[name];
-    if (item.index <= lineIndex || !positionMapPoint(current)) return;
-    const future = positionMapPoint(item.position);
-    const present = positionMapPoint(current);
-    const radius = Math.hypot(present.x - 150, present.y - 150);
-    const angle = Math.atan2(future.y - 150, future.x - 150);
-    result[name] = { ...present, x: 150 + Math.cos(angle) * radius, y: 150 + Math.sin(angle) * radius };
-  });
-  return result;
-}
 
 function getMapLastAppearances(analysis) {
   let last = new Map();
@@ -313,12 +281,8 @@ function renderPositionMap(lineIndex) {
   const rotateListener = mode?.value === 'listener';
   const control = document.getElementById('positionMapAnchorControl');
   if (control) control.hidden = !rotateListener;
-  const lookahead = document.getElementById('positionMapLookahead');
-  const lookaheadControl = document.getElementById('positionMapLookaheadControl');
-  if (lookaheadControl) lookaheadControl.hidden = !rotateListener;
-  const inferred = rotateListener && lookahead?.checked ? getMapLookahead(currentAnalysis, lineIndex) : {};
   const anchorPosition = anchor ? statuses[anchor.value]?.position || positions[anchor.value] : null;
-  const anchorPoint = inferred[anchor?.value] || positionMapPoint(anchorPosition);
+  const anchorPoint = positionMapPoint(anchorPosition);
   const rotation = rotateListener && anchorPoint ? -90 - Math.atan2(anchorPoint.y - 150, anchorPoint.x - 150) * 180 / Math.PI : 0;
   document.getElementById('mapHead')?.setAttribute('transform', `rotate(${rotation} 150 150)`);
   [['mapFrontLabel', 150, 14], ['mapRearLabel', 150, 290], ['mapLeftLabel', 12, 154], ['mapRightLabel', 288, 154]].forEach(([id, x, y]) => {
@@ -326,7 +290,7 @@ function renderPositionMap(lineIndex) {
     const p = rotateMapPoint({ x, y }, rotation);
     if (label) { label.setAttribute('x', p.x); label.setAttribute('y', p.y); }
   });
-  [mode, anchor, lookahead].forEach(select => {
+  [mode, anchor].forEach(select => {
     if (select) select.onchange = () => renderPositionMap(positionMapLineIndex);
   });
   const placed = [];
@@ -344,7 +308,7 @@ function renderPositionMap(lineIndex) {
     if (lastAppearance !== undefined && lineIndex > lastAppearance) return;
     const position = statuses[name]?.position || positions[name];
     if (!position) return;
-    const originalPoint = inferred[name] || positionMapPoint(position);
+    const originalPoint = positionMapPoint(position);
     if (!originalPoint) { unknown.push(name); return; }
     const point = rotateMapPoint(originalPoint, rotation);
     let { x, y } = point;
@@ -363,7 +327,7 @@ function renderPositionMap(lineIndex) {
     if (!group) { group = svg('g', {}); group.dataset.character = name; layer.appendChild(group); }
     old.delete(name);
     group.replaceChildren();
-    group.appendChild(svg('title', {}, `${name}｜${position}${inferred[name] ? '（前後左右は次の位置指定から推定）' : active ? '' : '（最終位置）'}`));
+    group.appendChild(svg('title', {}, `${name}｜${position}${active ? '' : '（最終位置）'}`));
     group.appendChild(svg('line', { x1: x, y1: y, x2: point.x, y2: point.y, stroke: color, 'stroke-width': 1, opacity: .55 }));
     const face = svg('g', { class: `map-face${active ? '' : ' map-waiting'}`, transform: `translate(${x},${y})` });
     if (mode === 'bgv') face.appendChild(svg('circle', { r: 17, fill: 'none', stroke: color, 'stroke-dasharray': '3 3', 'stroke-width': 2 }));
@@ -371,12 +335,11 @@ function renderPositionMap(lineIndex) {
     const ink = active ? '#fff' : color;
     face.appendChild(svg('path', { d: 'M-5 -3 h1 M4 -3 h1 M-5 3 Q0 8 5 3', stroke: ink, 'stroke-width': 2, fill: 'none', 'stroke-linecap': 'round' }));
     face.appendChild(svg('text', { x: 18, y: 0, class: 'map-height', fill: color }, point.visual.vertical));
-    face.appendChild(svg('text', { x: 0, y: 26, class: 'map-name', fill: color }, name + (inferred[name] ? '（推定）' : '')));
+    face.appendChild(svg('text', { x: 0, y: 26, class: 'map-name', fill: color }, name));
     group.appendChild(face);
   });
   old.forEach(node => node.remove());
-  const inferredNames = Object.keys(inferred).filter(name => lastAppearances?.get(name) === undefined || lineIndex <= lastAppearances.get(name));
-  caption.textContent = `${currentAnalysis.lineTracks[lineIndex]}・${lineIndex + 1}行目${rotateListener && !anchorPoint ? '｜基準キャラの位置待ち' : ''}${inferredNames.length ? `｜先取り推定：${inferredNames.join('、')}` : ''}${unknown.length ? `｜位置未指定：${unknown.join('、')}` : ''}`;
+  caption.textContent = `${currentAnalysis.lineTracks[lineIndex]}・${lineIndex + 1}行目${rotateListener && !anchorPoint ? '｜基準キャラの位置待ち' : ''}${unknown.length ? `｜位置未指定：${unknown.join('、')}` : ''}`;
 }
 
 function normalizeTrackName(line, order) {
