@@ -71,7 +71,7 @@
             <g id="mapHead" class="map-head"><ellipse cx="150" cy="151" rx="33" ry="40"/><ellipse cx="115" cy="151" rx="5" ry="11"/><ellipse cx="185" cy="151" rx="5" ry="11"/><path d="M141 114 L150 103 L159 114"/><path d="M135 139 Q140 135 145 139 M155 139 Q160 135 165 139" fill="none"/><text x="150" y="169" class="map-axis">MIC</text></g>
             <g id="positionMapCharacters"></g>
           </svg>
-          <p class="position-map-help">鼻の向きが正面。距離は頭からの間隔、上下は↑↓。薄い顔は待機、点線の輪はループ。線の先が指定位置です。主人公回転では基準キャラを上側に固定します（距離は変化します）。各キャラは最後の位置指定をそのまま使用します。</p>
+          <p class="position-map-help">鼻の向きが正面。距離は頭からの間隔、上下は↑↓。薄い顔は待機、点線の輪はループ。同じトラック内で最後の出番を終えた顔は消えます。線の先が指定位置です。主人公回転では基準キャラを上側に固定します（距離は変化します）。各キャラは最後の位置指定をそのまま使用します。</p>
         </details>
         <p style="font-size: 12px; color: #667085;">SEは右端に最大4列で表示し、空いた列を再利用します。S番号をクリックすると全文・範囲を表示します。4列に収まらないSEは「＋件数」から確認できます。「ここから／中断／再開／ここまで」付きの◆SEのみ対象です。</p>
         <div id="timeline" class="timeline-wrap"></div>

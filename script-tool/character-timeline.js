@@ -274,6 +274,18 @@ function getMapLookahead(analysis, lineIndex) {
   return result;
 }
 
+function getMapLastAppearances(analysis) {
+  let last = new Map();
+  return analysis.lineStatuses.map((statuses, index) => {
+    if (analysis.lineKinds[index] === 'track') last = new Map();
+    Object.entries(statuses).forEach(([name, status]) => {
+      if (['main', 'material', 'simultaneous', 'bgv'].includes(status.mode)) last.set(name, index);
+    });
+    // 同一トラックの行から同じMapを参照し、最終出番を共有する。
+    return last;
+  });
+}
+
 function renderPositionMap(lineIndex) {
   positionMapLineIndex = lineIndex;
   const layer = document.getElementById('positionMapCharacters');
@@ -282,6 +294,8 @@ function renderPositionMap(lineIndex) {
   if (!currentAnalysis || lineIndex < 0) { layer.replaceChildren(); caption.textContent = ''; return; }
   const positions = currentAnalysis.positionHistory[lineIndex] || {};
   const statuses = currentAnalysis.continuousStatuses[lineIndex] || {};
+  if (!currentAnalysis.mapLastAppearances) currentAnalysis.mapLastAppearances = getMapLastAppearances(currentAnalysis);
+  const lastAppearances = currentAnalysis.mapLastAppearances[lineIndex];
   const mode = document.getElementById('positionMapMode');
   const anchor = document.getElementById('positionMapAnchor');
   if (anchor && anchor.dataset.names !== JSON.stringify(currentAnalysis.characters)) {
@@ -326,6 +340,8 @@ function renderPositionMap(lineIndex) {
   };
   const old = new Map([...layer.children].map(node => [node.dataset.character, node]));
   currentAnalysis.characters.forEach(name => {
+    const lastAppearance = lastAppearances?.get(name);
+    if (lastAppearance !== undefined && lineIndex > lastAppearance) return;
     const position = statuses[name]?.position || positions[name];
     if (!position) return;
     const originalPoint = inferred[name] || positionMapPoint(position);
@@ -359,7 +375,8 @@ function renderPositionMap(lineIndex) {
     group.appendChild(face);
   });
   old.forEach(node => node.remove());
-  caption.textContent = `${currentAnalysis.lineTracks[lineIndex]}・${lineIndex + 1}行目${rotateListener && !anchorPoint ? '｜基準キャラの位置待ち' : ''}${Object.keys(inferred).length ? `｜先取り推定：${Object.keys(inferred).join('、')}` : ''}${unknown.length ? `｜位置未指定：${unknown.join('、')}` : ''}`;
+  const inferredNames = Object.keys(inferred).filter(name => lastAppearances?.get(name) === undefined || lineIndex <= lastAppearances.get(name));
+  caption.textContent = `${currentAnalysis.lineTracks[lineIndex]}・${lineIndex + 1}行目${rotateListener && !anchorPoint ? '｜基準キャラの位置待ち' : ''}${inferredNames.length ? `｜先取り推定：${inferredNames.join('、')}` : ''}${unknown.length ? `｜位置未指定：${unknown.join('、')}` : ''}`;
 }
 
 function normalizeTrackName(line, order) {
