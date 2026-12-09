@@ -68,6 +68,28 @@ function planAudioPositionCompletion(source) {
   return { text: output.join(newline), changes, warnings };
 }
 
+function planAudioBeforeActing(source) {
+  const newline = source.includes('\r\n') ? '\r\n' : '\n';
+  const lines = source.split(/\r?\n/);
+  const changes = [];
+  let insideComment = false;
+  const clean = line => line.replace(/^[\s\u200B]+/, '').trimEnd();
+  for (let index = 0; index < lines.length; index++) {
+    const text = clean(lines[index]);
+    if (text.includes('%%%')) {
+      if ((text.match(/%%%/g) || []).length % 2) insideComment = !insideComment;
+      continue;
+    }
+    if (insideComment || !/^□演技[：:]/.test(text) || index + 1 >= lines.length) continue;
+    if (!/^◇音声[：:]/.test(clean(lines[index + 1])) || lines[index + 1].includes('%%%')) continue;
+    const before = lines.slice(index, index + 2).join(newline);
+    [lines[index], lines[index + 1]] = [lines[index + 1], lines[index]];
+    changes.push({ line: index + 1, before, after: lines.slice(index, index + 2).join(newline) });
+    index++;
+  }
+  return { text: lines.join(newline), changes };
+}
+
 if (typeof document !== 'undefined') {
   const scriptInput = document.getElementById('scriptInput');
   const preview = document.getElementById('audioCompletionPreview');
@@ -76,6 +98,38 @@ if (typeof document !== 'undefined') {
   const undo = document.getElementById('undoAudioCompletion');
   let pending = null;
   let backup = null;
+  let orderPending = null;
+  let orderBackup = null;
+  const orderPreview = document.getElementById('audioOrderPreview');
+  const orderStatus = document.getElementById('audioOrderStatus');
+  const orderUndo = document.getElementById('undoAudioOrder');
+  document.getElementById('previewAudioOrder').addEventListener('click', () => {
+    orderPending = { source: scriptInput.value, ...planAudioBeforeActing(scriptInput.value) };
+    orderStatus.textContent = `並べ替え候補：${orderPending.changes.length}件`;
+    document.getElementById('audioOrderList').value = orderPending.changes.map(item => `${item.line}行目\n変更前：\n${item.before}\n変更後：\n${item.after}`).join('\n\n') || '変更する箇所はありません。';
+    document.getElementById('applyAudioOrder').disabled = !orderPending.changes.length;
+    orderPreview.hidden = false;
+  });
+  document.getElementById('applyAudioOrder').addEventListener('click', () => {
+    if (!orderPending || !orderPending.changes.length) return;
+    if (scriptInput.value !== orderPending.source) {
+      orderStatus.textContent = '台本が変更されています。もう一度確認してください。';
+      orderPending = null; orderPreview.hidden = true; return;
+    }
+    orderBackup = { source: orderPending.source, output: orderPending.text };
+    scriptInput.value = orderPending.text;
+    orderStatus.textContent = `${orderPending.changes.length}件の音声指示を演技指示の前にしました。`;
+    orderUndo.disabled = false; orderPreview.hidden = true; orderPending = null;
+  });
+  document.getElementById('cancelAudioOrder').addEventListener('click', () => {
+    orderPending = null; orderPreview.hidden = true; orderStatus.textContent = 'キャンセルしました。';
+  });
+  orderUndo.addEventListener('click', () => {
+    if (!orderBackup || (scriptInput.value !== orderBackup.output && !confirm('並べ替え後の編集も取り消して元に戻しますか？'))) return;
+    scriptInput.value = orderBackup.source;
+    orderBackup = null; orderPending = null; orderPreview.hidden = true; orderUndo.disabled = true;
+    orderStatus.textContent = '元に戻しました。';
+  });
   document.getElementById('previewAudioCompletion').addEventListener('click', () => {
     if (!scriptInput.value.trim()) { completionStatus.textContent = '台本を入力してください。'; return; }
     pending = { source: scriptInput.value, ...planAudioPositionCompletion(scriptInput.value) };

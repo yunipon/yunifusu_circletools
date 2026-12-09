@@ -16,6 +16,13 @@
 <p>候補の位置指示を追加してOKですか？ 要確認箇所は変更せず残します。</p>
 <div class="actions"><button id="applyAudioCompletion">補完を適用する</button><button id="cancelAudioCompletion">キャンセル</button></div>
 </section></section>
+<section><h2>音声・演技の順序を統一</h2>
+<p>「□演技：」のすぐ次の行が「◇音声：」の場合だけ入れ替えます。空白行・セリフ・ほかの指示はまたぎません。</p>
+<div class="actions"><button id="previewAudioOrder">音声・演技の順序を確認</button><button id="undoAudioOrder" disabled>並べ替えを元に戻す</button></div>
+<p id="audioOrderStatus" role="status"></p>
+<section id="audioOrderPreview" hidden><h3>変更一覧</h3><textarea id="audioOrderList" rows="10" readonly aria-label="音声と演技の並べ替え一覧"></textarea>
+<p>この順序に並べ替えてOKですか？</p><div class="actions"><button id="applyAudioOrder">並べ替えを適用する</button><button id="cancelAudioOrder">キャンセル</button></div></section>
+</section>
 <section><h2>長いト書きのチェック</h2>
 <p>32文字以上のト書きを一覧にします。行頭の空白は除き、記号・行内の空白も文字数に含めます。台本は変更しません。</p>
 <p>対象：◆・■・◇・□・※・＊・//・括弧で始まる行。トラック名・区切り線・%%%コメント内は対象外です。</p>
