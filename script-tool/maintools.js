@@ -2708,7 +2708,47 @@ function undoAdlibRenumbering(targetId) {
   alert('元に戻しました。');
 }
 
+function omitAbsentCharacterTrackBodies(lines, targetHeroine) {
+  const textOf = line => line.text.replace(/^[\s\u200B\uFEFF]+/, '').trimEnd();
+  const isBorder = text => /^[＝=]{3,}$/.test(text);
+  const headings = [];
+  let inComment = false;
+  const commented = [];
+  lines.forEach((line, index) => {
+    const text = textOf(line);
+    commented[index] = inComment || text.includes('%%%');
+    if ((text.match(/%%%/g) || []).length % 2) inComment = !inComment;
+    if (commented[index] || !isTrackHeading(text)) return;
+    let before = index - 1;
+    while (before >= 0 && !textOf(lines[before])) before--;
+    const start = before >= 0 && isBorder(textOf(lines[before])) ? before : index;
+    let after = index + 1;
+    while (after < lines.length && !textOf(lines[after])) after++;
+    const header = [];
+    if (start !== index) header.push(lines[start]);
+    header.push(line);
+    if (after < lines.length && isBorder(textOf(lines[after]))) header.push(lines[after]);
+    headings.push({ start, header });
+  });
+  if (!headings.length) return lines;
+  const result = lines.slice(0, headings[0].start);
+  headings.forEach((heading, index) => {
+    const end = headings[index + 1]?.start ?? lines.length;
+    let present = false;
+    for (let row = heading.start; row < end; row++) {
+      if (commented[row]) continue;
+      const text = textOf(lines[row]);
+      const speaker = text.match(/^\/\/([^：:\t\n]+)[：:]/)?.[1].trim();
+      const loopSpeaker = text.match(/^[（(]([^｜|]+)[｜|]ループ[：:]/)?.[1].trim();
+      if (speaker === targetHeroine || loopSpeaker === targetHeroine) { present = true; break; }
+    }
+    result.push(...(present ? lines.slice(heading.start, end) : heading.header));
+  });
+  return result;
+}
+
 function buildIndividualScriptLines(lines, targetHeroine) {
+  lines = omitAbsentCharacterTrackBodies(lines, targetHeroine);
   let currentSpeaker = '';
   let insideComment = false;
   const result = [];
