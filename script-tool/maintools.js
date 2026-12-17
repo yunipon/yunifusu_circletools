@@ -2388,18 +2388,22 @@ function splitDialogueForLayout(text, target = 32, tolerance = 29, estimateOnly 
     : Array.from(clean);
   const isEllipsis = char => char === '…';
   const isSymbol = char => /^[♡♥❤♪、。！!‼？?]/u.test(char);
-  const endings = [];
+  const symbolEnds = [];
+  const breakPoints = [];
   for (let index = 0; index < chars.length;) {
     if (!isEllipsis(chars[index]) && !isSymbol(chars[index])) { index += 1; continue; }
-    // ……♡はまとめるが、♡……の…は次のまとまりとする。
+    const followsSymbol = index > 0 && isSymbol(chars[index - 1]);
     while (index < chars.length && isEllipsis(chars[index])) index += 1;
     while (index < chars.length && isSymbol(chars[index])) index += 1;
-    endings.push(index);
+    symbolEnds.push(index);
+    // 「……♡」はまとめ、「♪……」は♪の直後だけを改行候補にする。
+    if (followsSymbol && isEllipsis(chars[index - 1])) continue;
+    breakPoints.push(index);
   }
   const result = [];
   let start = 0;
   while (chars.length - start > Math.min(25, target)) {
-    const candidates = endings.filter(end => end - start >= target - tolerance
+    const candidates = breakPoints.filter(end => end - start >= target - tolerance
       && end - start <= target && end < chars.length);
     // 中央(15〜25)、短め(3〜14)、後半(26〜32)の順に候補を選ぶ。
     const priority = end => {
@@ -2419,7 +2423,7 @@ function splitDialogueForLayout(text, target = 32, tolerance = 29, estimateOnly 
       : start + target;
     // 仮の区切りでも連続記号の途中を切らない。
     if (!candidates.length && (isEllipsis(chars[cut - 1]) || isSymbol(chars[cut - 1]))) {
-      const end = endings.find(end => end >= cut);
+      const end = symbolEnds.find(end => end >= cut);
       if (end !== undefined) cut = end;
     }
     result.push(chars.slice(start, cut).join(''));
