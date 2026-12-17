@@ -1743,6 +1743,30 @@ function collectCharacterTrackAppearances(sections) {
   return appearances;
 }
 
+function formatAppearanceTracks(tracks) {
+  const labels = [];
+  let start, previousPrefix, previousNumber;
+  tracks.forEach(track => {
+    const match = track.match(/^(TR(?:特典)?)(\d+)$/);
+    if (!match) {
+      labels.push(track);
+      previousPrefix = undefined;
+      return;
+    }
+    const [, prefix, digits] = match;
+    const number = Number(digits);
+    if (prefix === previousPrefix && number === previousNumber + 1) {
+      labels[labels.length - 1] = `${start}〜${digits}`;
+    } else {
+      start = track;
+      labels.push(track);
+    }
+    previousPrefix = prefix;
+    previousNumber = number;
+  });
+  return labels.join('、') || 'なし';
+}
+
 function countCharactersByTrack() {
   const textareaIds = ['textFormat', 'textMulti'];
   let textarea = null;
@@ -1803,11 +1827,20 @@ function countCharactersByTrack() {
   const appearanceNames = [...new Set([...orderedHeroineNames, ...appearances.keys()])];
   if (appearanceNames.length) {
     const allTracks = [...new Set(sections.map((section, index) => parseTrackTitle(section.title, index + 1)))];
-    result += '\n【キャラ別出演トラック（話者指定のみ）】\n';
-    appearanceNames.forEach(name => {
-      const present = appearances.get(name) || new Set();
-      const absent = allTracks.filter(track => !present.has(track));
-      result += `${name}\n　出演：${[...present].join('、') || 'なし'}\n　出演なし：${absent.join('、') || 'なし'}\n`;
+    const groups = [
+      { title: 'キャラ別出演トラック', tracks: allTracks.filter(track => !track.startsWith('TR特典')) },
+      { title: 'キャラ別出演トラック・特典', tracks: allTracks.filter(track => track.startsWith('TR特典')) }
+    ];
+    groups.forEach(({ title, tracks }) => {
+      if (!tracks.length) return;
+      tracks.sort((a, b) => a.localeCompare(b, 'ja', { numeric: true }));
+      result += `\n【${title}（話者指定のみ）】\n`;
+      appearanceNames.forEach(name => {
+        const present = appearances.get(name) || new Set();
+        const included = tracks.filter(track => present.has(track));
+        const absent = tracks.filter(track => !present.has(track));
+        result += `${name}\n　出演：${formatAppearanceTracks(included)}\n　出演なし：${formatAppearanceTracks(absent)}\n`;
+      });
     });
   }
   outputArea.value = result.trim();
