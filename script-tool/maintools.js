@@ -1719,6 +1719,30 @@ function extractTrackSections(inputText) {
   return sections;
 }
 
+function collectCharacterTrackAppearances(sections) {
+  const appearances = new Map();
+  sections.forEach((section, index) => {
+    const names = new Set();
+    let insideComment = false;
+    section.text.split(/\r?\n/).forEach(line => {
+      const text = line.replace(/^[\s\u200B]+/, '').trimEnd();
+      if (text.includes('%%%')) {
+        if ((text.match(/%%%/g) || []).length % 2) insideComment = !insideComment;
+        return;
+      }
+      if (insideComment) return;
+      const speaker = text.match(/^\/\/([^：:\t\n]+)[：:]/)?.[1].trim();
+      if (speaker) names.add(speaker);
+    });
+    const track = parseTrackTitle(section.title, index + 1);
+    names.forEach(name => {
+      if (!appearances.has(name)) appearances.set(name, new Set());
+      appearances.get(name).add(track);
+    });
+  });
+  return appearances;
+}
+
 function countCharactersByTrack() {
   const textareaIds = ['textFormat', 'textMulti'];
   let textarea = null;
@@ -1775,6 +1799,17 @@ function countCharactersByTrack() {
     result += `・${section.title}｜${formatNumberWithComma(sectionStats.total)}文字｜累計：${formatNumberWithComma(cumulativeTotal)}（${formatPercent(cumulativeTotal, overallStats.total)}）→${characterParts}\n`;
   });
 
+  const appearances = collectCharacterTrackAppearances(sections);
+  const appearanceNames = [...new Set([...orderedHeroineNames, ...appearances.keys()])];
+  if (appearanceNames.length) {
+    const allTracks = [...new Set(sections.map((section, index) => parseTrackTitle(section.title, index + 1)))];
+    result += '\n【キャラ別出演トラック（話者指定のみ）】\n';
+    appearanceNames.forEach(name => {
+      const present = appearances.get(name) || new Set();
+      const absent = allTracks.filter(track => !present.has(track));
+      result += `${name}\n　出演：${[...present].join('、') || 'なし'}\n　出演なし：${absent.join('、') || 'なし'}\n`;
+    });
+  }
   outputArea.value = result.trim();
   outputArea.dispatchEvent(new Event('input'));
 }
