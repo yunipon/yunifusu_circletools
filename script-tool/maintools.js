@@ -66,6 +66,13 @@ const defaultFormat = [
   { label: 'セリフ (その他)', pattern: '.*', active: true, bgColor: 'none', fgColor: '#000000', bold: true, fontSize: '11' }
 ];
 
+// 一人用では保存済みの書式も含め、セリフだけ標準の太さにする。
+function createSingleFormatRules(rules = defaultFormat) {
+  return rules.map(rule => rule.label === 'セリフ (その他)' || rule.pattern === '.*'
+    ? { ...rule, bold: false }
+    : { ...rule });
+}
+
 // --- 設定：ラベルと表示タイプの定義 ---
 const heroineTargetSettings = [
   { label: '話者｜//キャラ名：', type: 'bold' },
@@ -101,7 +108,7 @@ window.addEventListener('DOMContentLoaded', () => {
   // データのロード
   try {
     extractRules = JSON.parse(localStorage.getItem('rules_ext')) || [...defaultExtract];
-    formatRules = JSON.parse(localStorage.getItem('rules_fmt')) || [...defaultFormat];
+    formatRules = createSingleFormatRules(JSON.parse(localStorage.getItem('rules_fmt')) || defaultFormat);
     const savedMulti = localStorage.getItem('rules_multi');
     multiRules = (savedMulti && savedMulti !== "[]") ? JSON.parse(savedMulti) : JSON.parse(JSON.stringify(defaultFormat));
   } catch (e) {
@@ -855,7 +862,7 @@ function resetToDefault(type) {
     saveSettings('ext');
   } else if (type === 'fmt') {
     // 一人用書式をデフォルトコピーに戻す
-    formatRules = JSON.parse(JSON.stringify(defaultFormat));
+    formatRules = createSingleFormatRules();
     saveSettings('fmt');
     runPreview(); // プレビュー更新
   } else if (type === 'multi') {
