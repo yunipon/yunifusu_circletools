@@ -1553,7 +1553,7 @@ function analyzeDialogueData(inputText) {
 
   lines.forEach(line => {
     let newLine = line.trim();
-    if (!newLine) return;
+    if (!newLine || isCountTrackHeading(newLine)) return;
 
     // 話者判定（//名前：）
     const nameMatch = newLine.match(/^\/\/(.*?)[:：]/);
@@ -1647,9 +1647,22 @@ function formatPercent(part, total) {
   return `${percent.toFixed(1).replace(/\.0$/, '')}%`;
 }
 
+const trackHeadingPrefix = /^(?:トラック|track|tr|特典|bonus|ボーナス|小説)/i;
+
 function isTrackHeading(line) {
   const normalized = (line || '').normalize('NFKC').trim();
-  return /^(?:トラック|track|tr|特典|bonus|ボーナス|小説)/i.test(normalized);
+  return trackHeadingPrefix.test(normalized);
+}
+
+// 全体とトラック別の文字数で同じ見出しを除外する。
+// 「特典はある？」「小説を読む」などのセリフは残す。
+function isCountTrackHeading(line) {
+  const text = line.normalize('NFKC').trim();
+  const prefix = text.match(trackHeadingPrefix)?.[0];
+  if (!prefix) return false;
+  if (/^(?:トラック|track)$/i.test(prefix)) return true;
+  const rest = text.slice(prefix.length);
+  return !rest || /^(?:[\s\d:._(【「-]|第\s*\d)/.test(rest) || trackHeadingPrefix.test(rest);
 }
 
 function parseTrackTitle(line, index) {
@@ -1698,7 +1711,7 @@ function extractTrackSections(inputText) {
       }
     }
 
-    if (!isInCommentBlock && isTrackHeading(trimmed)) {
+    if (!isInCommentBlock && isCountTrackHeading(trimmed)) {
       trackIndex += 1;
       if (current) {
         sections.push(current);
