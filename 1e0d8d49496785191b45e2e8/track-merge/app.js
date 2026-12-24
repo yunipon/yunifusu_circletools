@@ -3,6 +3,7 @@
   const F = window.ScriptFormatter;
   const $ = id => document.getElementById(id);
   let rows = [], result = null, nextId = 0, generation = 0, busy = false, importErrors = [];
+  let inputKind = null;
   const el = (tag, className, text) => { const node = document.createElement(tag); if (className) node.className = className; if (text !== undefined) node.textContent = text; return node; };
 
   function invalidate() {
@@ -30,10 +31,10 @@
     node.value = value; node.addEventListener('change', () => onChange(node.value)); return node;
   }
   function field(label, control) { const node = el('label', 'field', label); node.append(control); return node; }
-  function decodeRow(row) {
+  async function decodeRow(row) {
     row.error = null; row.confirmed = false;
     try {
-      const decoded = F.decodeBytes(row.bytes, row.encodingChoice);
+      const decoded = row.word ? await F.readWord(row.bytes, row.name) : F.decodeBytes(row.bytes, row.encodingChoice);
       row.text = decoded.text; row.encoding = decoded.encoding;
       row.analysis = F.inspect(row.text, row.name);
       row.candidateIndex = row.analysis.candidates.length > 1 ? 'pending'
@@ -45,6 +46,7 @@
   function render() {
     $('file-list').replaceChildren();
     $('empty-state').hidden = !!rows.length;
+    $('word-note').hidden = inputKind !== 'Word' || !rows.length;
     $('clear').disabled = !rows.length && !importErrors.length;
     $('demo').disabled = busy || rows.length > 0 || importErrors.length > 0;
     $('prepare').disabled = busy || !rows.length;
@@ -57,6 +59,8 @@
       const remove = el('button', 'text-button', '外す'); remove.type = 'button'; remove.setAttribute('aria-label', `${row.name}を外す`);
       remove.addEventListener('click', () => {
         rows = rows.filter(r => r.id !== row.id);
+        if (!rows.length && !importErrors.length) inputKind = null;
+        if (!importErrors.length) $('import-status').textContent = '';
         tracksChanged();
         render();
       });
@@ -84,16 +88,23 @@
         refreshState();
       });
       fields.append(field('トラック番号', number));
-      const encoding = select([
-        ['auto', '自動（UTF-8 / BOM）'], ['utf-8', 'UTF-8'], ['shift_jis', 'Shift_JIS'],
-        ['utf-16le', 'UTF-16 LE'], ['utf-16be', 'UTF-16 BE']
-      ], row.encodingChoice, `${row.name}の文字コード`, value => {
-        row.encodingChoice = value;
-        decodeRow(row);
-        tracksChanged();
-        render();
-      });
-      fields.append(field('文字コード', encoding));
+      if (row.word) {
+        const format = el('input');
+        format.value = /\.docx$/i.test(row.name) ? 'Word（.docx）' : 'Word（.doc）';
+        format.readOnly = true;
+        fields.append(field('ファイル形式', format));
+      } else {
+        const encoding = select([
+          ['auto', '自動（UTF-8 / BOM）'], ['utf-8', 'UTF-8'], ['shift_jis', 'Shift_JIS'],
+          ['utf-16le', 'UTF-16 LE'], ['utf-16be', 'UTF-16 BE']
+        ], row.encodingChoice, `${row.name}の文字コード`, async value => {
+          row.encodingChoice = value;
+          tracksChanged();
+          await decodeRow(row);
+          render();
+        });
+        fields.append(field('文字コード', encoding));
+      }
       const options = [['none', '見出しを追加・全内容を保持']];
       if (row.candidateIndex === 'pending') options.unshift(['pending', '見出しを選んでください']);
       row.analysis?.candidates.forEach((c, i) => options.push([String(i), `${c.line}行目：${c.label}`]));
@@ -123,15 +134,34 @@
 
   async function ingest(files) {
     if (busy) return;
+    // 選択順や追加のタイミングにかかわらず、TXTがある場合はWordを開かない。
+    const batch = Array.from(files).filter(file => !/^(?:~\$|\._)/.test(file.name));
+    const txt = batch.filter(file => /\.txt$/i.test(file.name));
+    const word = batch.filter(file => /\.docx?$/i.test(file.name));
+    const useTxt = txt.length > 0 || inputKind === 'TXT';
+    const selected = useTxt ? txt : word;
+    $('import-status').className = 'help';
+    if (!selected.length) {
+      $('import-status').textContent = word.length
+        ? `TXTを優先しているため、Word ${word.length}件を除外しました。`
+        : 'TXTまたはWord（.docx・.doc）を選んでください。';
+      return;
+    }
+    const removed = useTxt && inputKind === 'Word' ? rows.length : 0;
+    if (useTxt && inputKind === 'Word') {
+      rows = [];
+      importErrors = [];
+    }
+    inputKind = useTxt ? 'TXT' : 'Word';
     const current = generation;
     tracksChanged();
     setBusy(true);
-    let ignored = 0, duplicates = 0, imported = 0;
+    $('import-status').textContent = `${inputKind}を読み込んでいます…`;
+    let duplicates = 0, imported = 0;
     const errors = [];
     try {
-      for (const file of Array.from(files)) {
+      for (const file of selected) {
         if (current !== generation) return;
-        if (!/\.txt$/i.test(file.name)) { ignored++; continue; }
         const path = file.webkitRelativePath || file.name;
         if (file.size > F.MAX_FILE_BYTES || rows.reduce((s, r) => s + r.size, 0) + file.size > F.MAX_TOTAL_BYTES) {
           errors.push(`${file.name}：サイズ上限を超えているため取り込めません。`); continue;
@@ -141,14 +171,26 @@
           if (current !== generation) return;
           if (rows.some(r => r.path === path && r.bytes.length === bytes.length && r.bytes.every((b, i) => b === bytes[i]))) { duplicates++; continue; }
           const row = { id: nextId++, name: file.name, path, size: file.size,
-            bytes, encodingChoice: 'auto', candidateIndex: null };
-          decodeRow(row); rows.push(row); imported++;
+            bytes, word: !useTxt, encodingChoice: 'auto', candidateIndex: null };
+          await decodeRow(row);
+          if (current !== generation) return;
+          if (row.word && row.text) {
+            row.size = Math.max(row.size, new TextEncoder().encode(row.text).length);
+            if (rows.reduce((s, r) => s + r.size, 0) + row.size > F.MAX_TOTAL_BYTES) {
+              errors.push(`${file.name}：本文の合計がサイズ上限を超えています。`); continue;
+            }
+          }
+          rows.push(row); imported++;
         } catch { errors.push(`${file.name}：読み取りに失敗しました。`); }
       }
       if (current !== generation) return;
       rows.sort((a, b) => (Number(a.number) || Infinity) - (Number(b.number) || Infinity) || a.name.localeCompare(b.name, 'ja', { numeric: true }));
       importErrors.push(...errors);
-      $('import-status').textContent = `${imported}件のTXTを追加。TXT以外 ${ignored}件・取込済み ${duplicates}件を除外。${importErrors.length ? '\n' + importErrors.join('\n') + '\n「すべて外す」で取り込みをやり直してください。' : ''}`;
+      const messages = [`${inputKind}を${imported}件追加しました。`];
+      if (useTxt && word.length + removed) messages.push(`TXTを優先し、Word ${word.length + removed}件を除外しました。`);
+      if (duplicates) messages.push(`取込済みの${duplicates}件を除外しました。`);
+      if (importErrors.length) messages.push(...importErrors, '「すべて外す」で取り込みをやり直してください。');
+      $('import-status').textContent = messages.join('\n');
       $('import-status').className = importErrors.length ? 'help error' : 'help';
     } finally {
       if (current === generation) {
@@ -188,7 +230,7 @@
   });
   function clearFiles() {
     generation++;
-    rows = []; importErrors = [];
+    rows = []; importErrors = []; inputKind = null;
     $('files').value = $('folder').value = '';
     $('allow-gaps').checked = false;
     $('output-name').value = $('output-name').defaultValue;
@@ -209,12 +251,13 @@
   $('prepare').addEventListener('click', () => {
     invalidate();
     try {
-      if (importErrors.length) throw new Error('取り込めなかったTXTがあります。「すべて外す」で取り込みをやり直してください。');
+      if (importErrors.length) throw new Error('取り込めなかった台本があります。「すべて外す」で取り込みをやり直してください。');
       const invalid = rows.find(row => row.error); if (invalid) throw new Error(`${invalid.name}：${invalid.error}`);
       if (rows.some(row => row.candidateIndex === 'pending')) throw new Error('候補が複数あるファイルの見出しを選んでください。');
       result = F.merge(rows.map(makeInput), { allowGaps: $('allow-gaps').checked });
       $('result-status').className = 'result-status success';
-      $('result-status').textContent = `本文の完全一致を確認しました。\n${result.plans.length}トラックを番号順に結合。見出し以外の文字・空白・改行は変更されていません。`;
+      const source = inputKind === 'Word' ? 'Wordから抽出した本文' : '元のTXT本文';
+      $('result-status').textContent = `${result.plans.length}トラックを番号順に結合しました。\n見出し以外の文字・空白・改行が${source}と一致しています。`;
       $('downloads').hidden = false; $('preview-section').hidden = false; $('preview').value = result.text;
     } catch (error) { $('result-status').className = 'result-status error'; $('result-status').textContent = error.message; }
   });

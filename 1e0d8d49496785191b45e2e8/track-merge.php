@@ -12,7 +12,7 @@ header('Referrer-Policy: no-referrer');
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>トラック別TXTの結合・見出し統一｜専用整形</title>
+  <title>トラック別台本の結合・見出し統一｜専用整形</title>
   <style nonce="<?= $nonce ?>">
     <?php readfile(__DIR__ . '/private.css'); ?>
     <?php readfile(__DIR__ . '/track-merge/style.css'); ?>
@@ -21,7 +21,7 @@ header('Referrer-Policy: no-referrer');
 <body>
 <main class="writer-main">
   <nav><a href="index.php">専用整形へ戻る</a><span>ブラウザ内で処理・自動保存なし</span></nav>
-  <h1>トラック別TXTの結合・見出し統一</h1>
+  <h1>トラック別台本の結合・見出し統一</h1>
   <div class="intro">
     <p>トラック番号順に並べ、見出しからタイトルを取り除きます。<br>
       本文のセリフ・ト書き・空白・改行はそのまま残します。</p>
@@ -36,7 +36,8 @@ header('Referrer-Policy: no-referrer');
       <button id="demo" class="text-button" type="button">サンプルで試す</button>
     </div>
     <div id="dropzone">
-      <p>ファイルをここにドロップできます。Wordなどが混在していてもTXTだけを読み込みます。</p>
+      <p>TXTとWordをここにドロップできます。</p>
+      <p><strong>TXTがあればTXTだけ</strong>を使い、TXTがなければWord（.docx・.doc）の本文を読み込みます。</p>
       <div class="actions">
         <button id="choose-files" type="button">ファイルを選ぶ</button>
         <button id="choose-folder" type="button" class="secondary">フォルダを選ぶ</button>
@@ -46,6 +47,7 @@ header('Referrer-Policy: no-referrer');
     </div>
     <p class="help">1ファイルにつき1トラック。1ファイル20MB、合計80MBまで。元ファイルは変更しません。</p>
     <p id="import-status" class="help" role="status"></p>
+    <p id="word-note" class="help" hidden>Wordの段落・手動改行は改行に変換します。文字の装飾や画像、ヘッダー・フッターは含みません。保存前にプレビューをご確認ください。</p>
   </section>
 
   <section aria-labelledby="review-title">
@@ -53,7 +55,7 @@ header('Referrer-Policy: no-referrer');
       <h2 id="review-title">2. 見出しを確認 <span id="count"></span></h2>
       <button id="clear" class="text-button" type="button" disabled>すべて外す</button>
     </div>
-    <p id="empty-state">読み込んだTXTの番号と、置き換える見出しがここに並びます。</p>
+    <p id="empty-state">読み込んだ台本の番号と、置き換える見出しがここに並びます。</p>
     <div id="file-list"></div>
     <label class="check-option"><input id="allow-gaps" type="checkbox" autocomplete="off">トラック番号の欠番を許可する</label>
     <p class="help">同じ番号が複数ある場合は結合できません。見出しがない場合は、本文をすべて残して先頭に追加できます。</p>
@@ -80,6 +82,7 @@ header('Referrer-Policy: no-referrer');
   <noscript>この機能を使うにはJavaScriptを有効にしてください。</noscript>
 </main>
 <script nonce="<?= $nonce ?>"><?php readfile(__DIR__ . '/track-merge/formatter.js'); ?></script>
+<script nonce="<?= $nonce ?>"><?php readfile(__DIR__ . '/track-merge/word.js'); ?></script>
 <script nonce="<?= $nonce ?>"><?php readfile(__DIR__ . '/track-merge/app.js'); ?></script>
 </body>
 </html>

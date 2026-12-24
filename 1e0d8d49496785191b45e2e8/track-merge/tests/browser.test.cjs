@@ -9,6 +9,25 @@ const { spawn } = require('node:child_process');
 const { once } = require('node:events');
 const { randomUUID } = require('node:crypto');
 const { chromium } = require('playwright');
+const { Document, Packer, Paragraph, TextRun, Header, Tab } = require('docx');
+
+async function wordTrack(n) {
+  const doc = new Document({ sections: [{
+    headers: { default: new Header({ children: [new Paragraph('ヘッダーは除外')] }) },
+    children: [
+      new Paragraph('＝＝＝'), new Paragraph('Track' + n + ' 題名'), new Paragraph('====='),
+      new Paragraph(''),
+      new Paragraph({ children: [
+        new TextRun('　本文 '), new TextRun({ text: String(n), bold: true }),
+        new TextRun({ children: [new Tab(), '台詞  '] }),
+        new TextRun({ break: 1, text: 'track03の続き♡' })
+      ] }),
+      new Paragraph('')
+    ]
+  }] });
+  return { name: 'Track' + n + '.DOCX', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    buffer: await Packer.toBuffer(doc) };
+}
 
 test('専用整形の認証・取込・保存・本文照合・通信と自動保存の確認', { timeout: 45000 }, async t => {
   // Only copy the application into a disposable login environment.
@@ -20,7 +39,7 @@ test('専用整形の認証・取込・保存・本文照合・通信と自動�
   fs.mkdirSync(samples);
   const source = path.resolve(__dirname, '../..');
   for (const file of ['auth.php', 'index.php', 'private.css', 'track-merge.php',
-    'track-merge/app.js', 'track-merge/formatter.js', 'track-merge/style.css']) {
+    'track-merge/app.js', 'track-merge/formatter.js', 'track-merge/word.js', 'track-merge/style.css']) {
     fs.copyFileSync(path.join(source, file), path.join(tool, file));
   }
   const password = randomUUID();
@@ -123,6 +142,33 @@ test('専用整形の認証・取込・保存・本文照合・通信と自動�
   assert.equal(await page.inputValue('#preview'), '');
   assert.ok(!await page.isChecked('#allow-gaps'));
   const txt = (name, text) => ({ name, mimeType: 'text/plain', buffer: Buffer.from(text) });
+  const first = await wordTrack(1), second = await wordTrack(2);
+  await choose('#choose-files', [second, first, txt('~$Track3.docx', 'lock')]);
+  assert.deepEqual(await page.locator('.file-title').allTextContents(), [first.name, second.name]);
+  assert.ok(await page.isVisible('#word-note'));
+  await page.click('#prepare');
+  assert.ok(await page.isVisible('#downloads'), await page.textContent('#result-status'));
+  const expectedWord = [1, 2].map(n => [border, 'トラック0' + n, border, '',
+    '　本文 ' + n + '\t台詞  ', 'track03の続き♡', ''].join('\n')).join('\n\n');
+  assert.deepEqual(await download('#download', '台本_統合.txt'), Buffer.from('\uFEFF' + expectedWord));
+  const wordReport = JSON.parse(await download('#download-report', '台本_統合_検証.json'));
+  assert.deepEqual(wordReport.files.map(f => f.encoding), ['docx', 'docx']);
+  assert.ok(wordReport.files.every(f => f.bodyVerified));
+  await choose('#choose-files', [txt('only.txt', '===\nTR1\n===\nTXTだけ')]);
+  assert.ok(await page.isHidden('#downloads'));
+  assert.match(await page.textContent('#import-status'), /Word 2件を除外/);
+  assert.deepEqual(await page.locator('.file-title').allTextContents(), ['only.txt']);
+  const reads = await page.evaluate(() => window.fileReads);
+  await choose('#choose-files', [second]);
+  assert.deepEqual(await page.evaluate(() => window.fileReads), reads);
+  await page.click('#prepare');
+  assert.equal(await page.inputValue('#preview'), [border, 'トラック01', border, 'TXTだけ'].join('\n'));
+  await page.click('#clear');
+  await choose('#choose-files', [first, txt('broken.docx', 'broken')]);
+  await page.click('#prepare');
+  assert.match(await page.textContent('#result-status'), /broken.docx/);
+  assert.ok(await page.isHidden('#downloads'));
+  await page.click('#clear');
   await choose('#choose-files', [txt('a.txt', '===\nTR1\n===\n前\n===\nTR2\n===\n後')]);
   await page.click('#prepare');
   assert.match(await page.textContent('#result-status'), /候補が複数/);

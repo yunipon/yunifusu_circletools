@@ -65,13 +65,13 @@
     }
     const automatic = candidates.length === 1 && candidates[0].kind === 'boxed'
       && !text.slice(0, candidates[0].start).trim() ? 0 : null;
-    const filenameNumber = trackNumber(name.replace(/\.txt$/i, ''), true);
+    const filenameNumber = trackNumber(name.replace(/\.(?:txt|docx?)$/i, ''), true);
     return { candidates, automatic, filenameNumber, eol: lines.find(line => line.eol)?.eol || '\n' };
   }
 
   function planFile(input) {
     const { name, text } = input;
-    if (typeof text !== 'string' || !text.trim()) fail(`${name}: 空のTXTです。`);
+    if (typeof text !== 'string' || !text.trim()) fail(`${name}: 台本の本文が空です。`);
     const analysis = inspect(text, name);
     const index = input.candidateIndex === undefined ? analysis.automatic : input.candidateIndex;
     const candidate = index === null ? null : analysis.candidates[index];
@@ -103,7 +103,7 @@
   }
 
   function merge(inputs, options = {}) {
-    if (!inputs.length) fail('TXTファイルを選んでください。');
+    if (!inputs.length) fail('TXTまたはWordファイルを選んでください。');
     const plans = inputs.map(planFile).sort((a, b) => a.number - b.number);
     const numbers = plans.map(plan => plan.number);
     if (new Set(numbers).size !== numbers.length) fail('トラック番号が重複しています。重複ファイルを外すか、番号を確認してください。');
@@ -130,7 +130,7 @@
 
   function report(result) {
     return { version: 1, outputEncoding: 'UTF-8 BOM', bodyVerified: result.verified,
-      note: '見出し範囲以外は文字・空白・改行を完全一致で照合。ファイル間に直前ファイルの改行を2個追加。BOMは文字コード情報として処理。',
+      note: '見出し以外の文字・空白・改行を照合。Wordは本文をテキスト化した後の内容と比較。ファイル間に直前ファイルの改行を2個追加。BOMは文字コード情報として処理。',
       gaps: result.gaps,
       files: result.plans.map((p, i) => ({ file: p.name, track: p.number, encoding: p.encoding,
         headingLine: p.headingLine, replacedCharacters: p.end - p.start,

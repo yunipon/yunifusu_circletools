@@ -7,7 +7,7 @@
 <h2>共通処理</h2>
 <ul>
   <li><a href="common.php">共通処理を開く</a></li>
-  <li><a href="track-merge.php">トラック別TXTの結合・見出し統一</a></li>
+  <li><a href="track-merge.php">トラック別台本の結合・見出し統一（TXT・Word）</a></li>
 </ul>
 <h2>ライター別</h2>
 <p>ライター別の整形ページを選んでください。</p>
