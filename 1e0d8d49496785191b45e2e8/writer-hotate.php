@@ -35,7 +35,8 @@ header('Referrer-Policy: no-referrer');
   <h2>アドリブ番号をキャラ別に振り直す</h2>
   <p>「＊」の素材番号を先頭に移し、OS・YUなどの英字ごとに1から振り直します。特典を含む全トラックをまとめて入れてください。</p>
   <p class="hint">例　＊足音OS2-1 → ＊OS1　足音<br>同じ番号を使うループも「ループ：OS1足音」にそろえます。</p>
-  <p>空白行が2行以上続くところは、1行だけ残します。</p>
+  <p>ループ指示の閉じ括弧を全角の「）」にそろえ、空白行が2行以上続くところは1行だけ残します。</p>
+  <p>「＝」で囲まれた見出しからタイトルや括弧内の補足を除き、上下の区切り線と「トラック９」「トラック特典」などの3行に整えます。番号の全角・半角は元のままです。</p>
   <div class="source">
     <label for="scriptInput">台本を貼り付けるか、ファイルを読み込んでください。</label>
     <input id="file" type="file" accept=".txt,.docx,.doc" hidden autocomplete="off">
@@ -60,6 +61,10 @@ header('Referrer-Policy: no-referrer');
         <textarea id="changeList" rows="10" readonly wrap="off" aria-label="変更一覧"></textarea>
       </details>
     </div>
+    <details id="headingPreview">
+      <summary>トラック見出しの変更を確認（整形前の行番号）</summary>
+      <textarea id="headingList" rows="12" readonly wrap="off" aria-label="トラック見出しの変更一覧"></textarea>
+    </details>
     <details id="blankPreview">
       <summary>空白行を詰める箇所を確認（整形前の行番号）</summary>
       <textarea id="blankList" rows="6" readonly wrap="off" aria-label="空白行の変更一覧"></textarea>

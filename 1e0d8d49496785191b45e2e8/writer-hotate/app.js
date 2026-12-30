@@ -11,7 +11,7 @@
     pending = null;
     $('previewSection').hidden = true;
     $('mapping').value = $('changeList').value = '';
-    $('blankList').value = '';
+    $('blankList').value = $('headingList').value = '';
     $('issues').textContent = '';
     status.textContent = message;
   }
@@ -62,18 +62,24 @@
     const summary = '定義 ' + plan.definitions.length + '件' + (counts ? '（' + counts + '）' : '')
       + ' ／ ループ参照 ' + plan.referenceCount + '件';
     const issues = [...plan.errors];
-    if (plan.skipped.length) issues.push('番号を判別できず変更しない行：' + plan.skipped.join('、'));
+    if (plan.skipped.length) issues.push('番号を判別できず、振り直しを省いた行：' + plan.skipped.join('、'));
     $('issues').textContent = issues.join('\n');
     if (plan.errors.length) {
       status.textContent = summary + '\n参照を確認できないため適用を止めました。台本を修正して再確認してください。';
       return;
     }
-    if (!plan.changes.length && !plan.blankRuns.length) { status.textContent = summary + '\n変更する箇所はありません。'; return; }
+    if (!plan.changes.length && !plan.blankRuns.length && !plan.headings.length) { status.textContent = summary + '\n変更する箇所はありません。'; return; }
 
     pending = { source, display: input.value, plan };
     status.textContent = summary + ' ／ 番号・表記変更 ' + plan.changes.length + '行'
+      + '（うち閉じ括弧の全角化 ' + plan.closingCount + '件）'
+      + '\nトラック見出し ' + plan.headings.length + '件を3行に統一'
       + '\n連続する空白行 ' + plan.blankRuns.length + 'か所を各1行に整理（' + plan.removedBlankLines + '行削除）';
     $('numberPreview').hidden = !plan.changes.length;
+    $('headingPreview').hidden = !plan.headings.length;
+    $('headingList').value = plan.headings.map(h =>
+      h.line + '〜' + h.endLine + '行目\n変更前\n' + h.before + '\n変更後\n' + h.after
+    ).join('\n\n');
     $('blankPreview').hidden = !plan.blankRuns.length;
     $('blankList').value = plan.blankRuns.map(run =>
       run.line + '〜' + (run.line + run.count - 1) + '行目　空白' + run.count + '行 → 1行'
@@ -93,7 +99,7 @@
     fileText = input.value = plan.text;
     backup = { source, display: input.value };
     $('undoButton').disabled = $('downloadButton').disabled = false;
-    resetPreview('番号・表記を' + plan.changes.length + '行変更し、余分な空白行を' + plan.removedBlankLines + '行削除しました。');
+    resetPreview('整形しました。番号・表記変更 ' + plan.changes.length + '行 ／ トラック見出し ' + plan.headings.length + '件 ／ 空白行削除 ' + plan.removedBlankLines + '行');
   });
   $('cancelButton').addEventListener('click', () => resetPreview('キャンセルしました。'));
   $('undoButton').addEventListener('click', () => {
