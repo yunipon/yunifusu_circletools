@@ -11,6 +11,7 @@
     pending = null;
     $('previewSection').hidden = true;
     $('mapping').value = $('changeList').value = '';
+    $('blankList').value = '';
     $('issues').textContent = '';
     status.textContent = message;
   }
@@ -67,10 +68,16 @@
       status.textContent = summary + '\n参照を確認できないため適用を止めました。台本を修正して再確認してください。';
       return;
     }
-    if (!plan.changes.length) { status.textContent = summary + '\n変更する箇所はありません。'; return; }
+    if (!plan.changes.length && !plan.blankRuns.length) { status.textContent = summary + '\n変更する箇所はありません。'; return; }
 
     pending = { source, display: input.value, plan };
-    status.textContent = summary + ' ／ 変更 ' + plan.changes.length + '行';
+    status.textContent = summary + ' ／ 番号・表記変更 ' + plan.changes.length + '行'
+      + '\n連続する空白行 ' + plan.blankRuns.length + 'か所を各1行に整理（' + plan.removedBlankLines + '行削除）';
+    $('numberPreview').hidden = !plan.changes.length;
+    $('blankPreview').hidden = !plan.blankRuns.length;
+    $('blankList').value = plan.blankRuns.map(run =>
+      run.line + '〜' + (run.line + run.count - 1) + '行目　空白' + run.count + '行 → 1行'
+    ).join('\n');
     $('mapping').value = plan.definitions.filter(def => def.oldId !== def.newId).map(def =>
       def.lineNo + '行目　' + def.oldId + ' → ' + def.newId + '　参照 ' + def.refs + '件　' + def.label
     ).join('\n') || '番号の変更はありません。表記のみ整えます。';
@@ -86,7 +93,7 @@
     fileText = input.value = plan.text;
     backup = { source, display: input.value };
     $('undoButton').disabled = $('downloadButton').disabled = false;
-    resetPreview(plan.changes.length + '行を整形しました。台本をコピーするか、TXTで保存できます。');
+    resetPreview('番号・表記を' + plan.changes.length + '行変更し、余分な空白行を' + plan.removedBlankLines + '行削除しました。');
   });
   $('cancelButton').addEventListener('click', () => resetPreview('キャンセルしました。'));
   $('undoButton').addEventListener('click', () => {

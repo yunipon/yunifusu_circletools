@@ -4,7 +4,8 @@ function formatHotateAdlibs(source) {
   const definitions = new Map();
   const counts = new Map();
   const references = [];
-  const changes = [], errors = [], skipped = [];
+  const changes = [], errors = [], skipped = [], blankRuns = [];
+  let removedBlankLines = 0;
   const codePattern = /[A-Za-zＡ-Ｚａ-ｚ]+(?:(?:[0-9０-９]+|[☆★])[-－‐‑–—−ー])?[0-9０-９]+/g;
   const normalize = code => code.normalize('NFKC').toUpperCase().replace(/[‐‑–—−ー]/g, '-');
   let comment = false;
@@ -66,14 +67,24 @@ function formatHotateAdlibs(source) {
     for (const ref of references) {
       parts[ref.i] = ref.head + definitions.get(ref.oldId).newId + ref.label + ref.tail;
     }
+    // 元の行番号で変更箇所を記録し、空白行は各まとまりの先頭だけを残す。
     const originals = source.split(/\r\n|\n|\r/);
+    let blanks = 0;
     originals.forEach((before, index) => {
+      blanks = /^[\s\u200b]*$/.test(before) ? blanks + 1 : 0;
+      if (blanks > 1) {
+        if (blanks === 2) blankRuns.push({ line: index, count: 1 });
+        blankRuns[blankRuns.length - 1].count++;
+        removedBlankLines++;
+        parts[index * 2 - 1] = parts[index * 2] = '';
+        return;
+      }
       const after = parts[index * 2];
       if (after !== before) changes.push({ line: index + 1, before, after });
     });
   }
   return { text: parts.join(''), changes, definitions: [...definitions.values()], counts,
-    referenceCount: references.length, errors, skipped };
+    referenceCount: references.length, errors, skipped, blankRuns, removedBlankLines };
 }
 
 if (typeof module !== 'undefined') module.exports = formatHotateAdlibs;

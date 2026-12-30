@@ -51,3 +51,26 @@ test('すでに先頭にある番号と新しい番号が入れ替わっても�
   const plan = format('＊OS2　風\n＊OS1　雨\n（甲｜ループ：OS1　ここから）');
   assert.equal(plan.text, '＊OS1　風\n＊OS2　雨\n（甲｜ループ：OS2　ここから）');
 });
+
+test('連続する空白行を1行にまとめ、単独の空白行と台詞の空白を残す', () => {
+  const plan = format('　台詞  \r\n\r\n　\r\n\t\r\n\u200b\r\n次\r\n\r\n最後');
+  assert.equal(plan.text, '　台詞  \r\n\r\n次\r\n\r\n最後');
+  assert.deepEqual(plan.blankRuns, [{ line: 2, count: 4 }]);
+  assert.equal(plan.removedBlankLines, 3);
+  assert.equal(plan.changes.length, 0);
+  assert.equal(format(plan.text).removedBlankLines, 0);
+});
+
+test('先頭と末尾も1行残し、番号変更と参照は整形前の行番号で確認できる', () => {
+  const plan = format('\n\n＊風OS2-1\n\n\n（甲｜ループ：風OS2-1　ここから）\n\n\n');
+  assert.equal(plan.text, '\n＊OS1　風\n\n（甲｜ループ：OS1風　ここから）\n');
+  assert.deepEqual(plan.changes.map(c => c.line), [3, 6]);
+  assert.deepEqual(plan.blankRuns, [{ line: 1, count: 2 }, { line: 4, count: 2 }, { line: 7, count: 3 }]);
+});
+
+test('番号にエラーがあれば空白行も変更しない', () => {
+  const text = '＊風OS2-1\n\n\n＊雨OS2-1';
+  const plan = format(text);
+  assert.equal(plan.text, text);
+  assert.equal(plan.removedBlankLines, 0);
+});

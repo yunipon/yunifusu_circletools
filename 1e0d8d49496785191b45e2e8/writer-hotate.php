@@ -35,6 +35,7 @@ header('Referrer-Policy: no-referrer');
   <h2>アドリブ番号をキャラ別に振り直す</h2>
   <p>「＊」の素材番号を先頭に移し、OS・YUなどの英字ごとに1から振り直します。特典を含む全トラックをまとめて入れてください。</p>
   <p class="hint">例　＊足音OS2-1 → ＊OS1　足音<br>同じ番号を使うループも「ループ：OS1足音」にそろえます。</p>
+  <p>空白行が2行以上続くところは、1行だけ残します。</p>
   <div class="source">
     <label for="scriptInput">台本を貼り付けるか、ファイルを読み込んでください。</label>
     <input id="file" type="file" accept=".txt,.docx,.doc" hidden autocomplete="off">
@@ -51,11 +52,17 @@ header('Referrer-Policy: no-referrer');
   <p id="status" role="status"></p>
   <p id="issues" role="alert"></p>
   <section id="previewSection" hidden>
-    <h2>番号の対応表</h2>
-    <textarea id="mapping" rows="7" readonly wrap="off" aria-label="番号の対応表"></textarea>
-    <details open>
-      <summary>変更する行だけを確認</summary>
-      <textarea id="changeList" rows="10" readonly wrap="off" aria-label="変更一覧"></textarea>
+    <div id="numberPreview">
+      <h2>番号の対応表</h2>
+      <textarea id="mapping" rows="7" readonly wrap="off" aria-label="番号の対応表"></textarea>
+      <details open>
+        <summary>番号・表記を変更する行を確認</summary>
+        <textarea id="changeList" rows="10" readonly wrap="off" aria-label="変更一覧"></textarea>
+      </details>
+    </div>
+    <details id="blankPreview">
+      <summary>空白行を詰める箇所を確認（整形前の行番号）</summary>
+      <textarea id="blankList" rows="6" readonly wrap="off" aria-label="空白行の変更一覧"></textarea>
     </details>
     <div class="actions">
       <button id="applyButton" type="button">台本に適用する</button>
