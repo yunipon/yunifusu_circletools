@@ -11,7 +11,10 @@
 </ul>
 <h2>ライター別</h2>
 <p>ライター別の整形ページを選んでください。</p>
-<ul><li><a href="writer-37.php">37級犬築士さん</a></li></ul>
+<ul>
+  <li><a href="writer-37.php">37級犬築士さん</a></li>
+  <li><a href="writer-hotate.php">ホ盾食堂さん</a></li>
+</ul>
 <form method="post" action="index.php"><input type="hidden" name="action" value="logout"><input type="hidden" name="csrf" value="<?= privateEscape($_SESSION['csrf']) ?>"><button>ログアウト</button></form>
 </main></body>
 </html>
